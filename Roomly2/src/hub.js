@@ -446,7 +446,7 @@ export async function adminBanPhone(phone, reason = '') {
   const snap = await getDocs(query(collection(db, 'hubListings'), where('phone', '==', p)));
   await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { hidden: true, status: 'removed', updatedAtMs: Date.now() })));
   try {
-    const g = doc(db, 'gamers', await gamerIdOf(p));
+    const g = doc(db, 'gamers', await resolveGid(p, db));
     if ((await getDoc(g)).exists()) await updateDoc(g, { banned: true });
   } catch {}
 }
@@ -588,6 +588,46 @@ async function sha(text) {
 export const gamerIdOf = (phone) => sha('roomly-gamer:' + phone);
 const pinHashOf = (phone, pin) => sha('roomly-gamer-pin:' + phone + ':' + pin);
 
+/**
+ * The player a number belongs to. A player who never changed number is found by the hash of that number (their id).
+ * A player who changed number is found through gamerPhones, which the server writes for both the new and the old number.
+ * The player id itself never changes, so matches and points stay with the player.
+ */
+export async function resolveGid(phone, database = hubDb) {
+  const key = await gamerIdOf(phone);
+  try {
+    const m = await getDoc(doc(database, 'gamerPhones', key));
+    if (m.exists() && m.data().gid) return String(m.data().gid);
+  } catch {}
+  return key;
+}
+
+/** The WhatsApp number saved on a player's profile (only the owner can read it) */
+export async function myGamerPhone(gid) {
+  await hubUid();
+  const c = await getDoc(doc(hubDb, 'gamerContact', gid));
+  return c.exists() ? String(c.data().phone || '') : '';
+}
+
+/** Move a player to a new WhatsApp number on the server. Keeps the same player, matches and points. */
+export async function changeGamerPhone(gid, newPhone, pin) {
+  await hubUid();
+  const idToken = await hubAuth.currentUser.getIdToken();
+  let res;
+  try {
+    res = await fetch('/api/gamer-phone', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, gid, newPhone, pin }),
+    });
+  } catch {
+    throw new Error('Could not reach Roomly. Check your connection and try again.');
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || 'Could not change your number.');
+  return out;
+}
+
 /** Players (only real registrations, newest first) */
 export function subscribeGamers(cb) {
   return onSnapshot(
@@ -624,7 +664,16 @@ export async function registerGamer(input) {
   if (cust && cust.wrongPin) throw new Error('Wrong PIN for this number. Use the PIN you use at Roomly checkout.');
 
   const uid = await hubUid();
-  const gid = await gamerIdOf(phone);
+  let gid;
+  if (input.meId) {
+    // A player editing their own profile. A different number moves this same player, it never makes a new one.
+    const current = await myGamerPhone(input.meId);
+    if (!current) throw new Error('Could not load your profile. Close this and try again.');
+    if (current !== phone) await changeGamerPhone(input.meId, phone, pin);
+    gid = input.meId;
+  } else {
+    gid = await resolveGid(phone);
+  }
   const ids = {};
   games.forEach((g) => {
     const v = String(input.ids?.[g] || '').trim().slice(0, 40);
@@ -1135,7 +1184,7 @@ export async function restoreGamerFromLogin(phone, pin) {
     if (!isValidNigerianPhone(p) || !isValidPin(pin) || restoreTried.has(p)) return false;
     restoreTried.add(p);
     const uid = await hubUid();
-    const gid = await gamerIdOf(p);
+    const gid = await resolveGid(p);
     const ref = doc(hubDb, 'gamers', gid);
     const snap = await getDoc(ref);
     if (!snap.exists() || snap.data().banned) return false;

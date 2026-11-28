@@ -503,11 +503,11 @@ const HostelLeagueCard: React.FC<{ onOpen: (game?: string) => void; session?: { 
 export const BehindEveryOrder: React.FC = () => (
   <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-2 pt-4 pb-4">
     <p className="text-center text-[13px] font-bold tracking-tight text-slate-700 dark:text-slate-200">The team behind every order</p>
-    <div className="mt-4 grid grid-cols-4 divide-x divide-slate-100 dark:divide-slate-800">
+    <div className="mt-3 grid grid-cols-2 gap-2 px-2">
       {BEHIND_EVERY_ORDER.map((x) => (
-        <div key={x.label} className="min-w-0 px-1.5 flex flex-col items-center justify-start text-center">
-          <p className="text-xl font-black leading-none text-slate-900 dark:text-white tabular-nums">{x.count}</p>
-          <p className="mt-2 text-[10.5px] leading-snug font-semibold text-slate-500 dark:text-slate-400">{x.label}</p>
+        <div key={x.label} className="min-w-0 flex items-center gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
+          <p className="shrink-0 text-xl font-black leading-none text-slate-900 dark:text-white tabular-nums">{x.count}</p>
+          <p className="min-w-0 text-[12px] leading-tight font-semibold text-slate-500 dark:text-slate-400">{x.label}</p>
         </div>
       ))}
     </div>

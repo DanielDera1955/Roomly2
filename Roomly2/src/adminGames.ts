@@ -7,6 +7,7 @@ import { db } from './firebase.ts';
 import { phoneKey, normalizePhone } from './api.js';
 import { CREDIT_HOURS, matchCounts, WEEK_MS, weekKeyOf } from './boardCore.js';
 import { RULES_VERSION } from './season';
+import { gamerIdOf } from './hub.js';
 
 const HOUR = 3600000;
 
@@ -66,6 +67,301 @@ export async function removeFarmAccount(gid: string, seasonId: string, matches: 
   await updateDoc(doc(db, 'gamers', gid), { banned: true, 'contacted.removed': Date.now() });
   return mine.length;
 }
+/**
+ * Remove a player completely: the profile, PIN record, number, every match they played (so their opponents lose the
+ * points those matches gave them, because the tables are worked out from the matches), season and reward sign-ups,
+ * challenge entries, taps, hides and point adjustments. Credits already issued are left alone.
+ * Returns how many records were deleted.
+ */
+export async function removePlayerEntirely(gid: string): Promise<number> {
+  if (!gid) throw new Error('No player chosen.');
+  const refs: any[] = [];
+  const addAll = async (col: string, field: string) => {
+    try {
+      const snap = await getDocs(query(collection(db, col), where(field, '==', gid)));
+      snap.docs.forEach((d) => refs.push(d.ref));
+    } catch {
+      // A collection with nothing for this player, or one the rules do not let us list: skip it
+    }
+  };
+  await Promise.all([
+    addAll('matches', 'aUid'),
+    addAll('matches', 'bUid'),
+    addAll('seasonJoins', 'gid'),
+    addAll('rewardRegs', 'gid'),
+    addAll('rewardJoins', 'gid'),
+    addAll('specialBookings', 'gid'),
+    addAll('challengeApps', 'gid'),
+    addAll('challengeTaps', 'from'),
+    addAll('challengeTaps', 'to'),
+    addAll('gameContacts', 'from'),
+    addAll('gameContacts', 'to'),
+    addAll('gamerHides', 'hider'),
+    addAll('gamerHides', 'blocked'),
+    addAll('pointAdjust', 'gid'),
+    addAll('gamerClaims', 'gid'),
+    addAll('gamerPhones', 'gid'),
+  ]);
+  // The same record can show up twice (a match found by both players' fields is never the same player, but be safe)
+  const seen = new Set<string>();
+  const unique = refs.filter((r) => (seen.has(r.path) ? false : (seen.add(r.path), true)));
+  for (let i = 0; i < unique.length; i += 400) {
+    const batch = writeBatch(db);
+    unique.slice(i, i + 400).forEach((r) => batch.delete(r));
+    await batch.commit();
+  }
+  // The profile goes last, so a failure part-way leaves a player that can still be found and removed again
+  await deleteDoc(doc(db, 'gamerSecret', gid)).catch(() => {});
+  await deleteDoc(doc(db, 'gamerContact', gid)).catch(() => {});
+  await deleteDoc(doc(db, 'gamers', gid));
+  return unique.length + 1;
+}
+
+
+/* ------------------------------ Merge players ------------------------------ */
+
+export type MergeRow = { m: any; action: 'move' | 'drop'; why: string };
+export type MergePlan = {
+  keepId: string;
+  keepName: string;
+  keepOwnerUid: string;
+  dups: { id: string; name: string; ownerUid: string; games: string[] }[];
+  rows: MergeRow[];
+  extras: Record<string, { id: string; data: any }[]>;
+  credits: number;
+};
+
+const LAGOS_OFFSET = HOUR;
+const dayOf = (ms: number) => Math.floor((Number(ms || 0) + LAGOS_OFFSET) / 86400000);
+/** Same result seen from one player's side: game, contest, opponent, my score, their score and the Lagos day */
+function resultKey(m: any, me: string): string {
+  const iA = m.aUid === me;
+  const opp = iA ? m.bUid : m.aUid;
+  const mine = iA ? m.scoreA : m.scoreB;
+  const theirs = iA ? m.scoreB : m.scoreA;
+  return [m.game, m.contest || 'league', m.weekKey || '', opp, mine, theirs, dayOf(m.loggedAtMs)].join('|');
+}
+
+/**
+ * Merge players, step 1: work out what would happen, change nothing.
+ * keepId stays. Every id in dupIds is folded into it: their matches move to the kept player (a result that is already on
+ * the kept player, or that sits on two duplicates, is marked as a duplicate and dropped), and the duplicates are deleted.
+ */
+export async function planMerge(keepId: string, dupIds: string[]): Promise<MergePlan> {
+  const dupList = Array.from(new Set(dupIds.filter((x) => x && x !== keepId)));
+  if (!keepId) throw new Error('Choose the player to keep.');
+  if (!dupList.length) throw new Error('Choose at least one player to merge into it.');
+  const keeper = await getDoc(doc(db, 'gamers', keepId));
+  if (!keeper.exists()) throw new Error('The player to keep no longer exists.');
+  const k: any = keeper.data();
+  if (k.banned) throw new Error('The player to keep is blocked. Unblock it first, or keep a different one.');
+  const dups: MergePlan['dups'] = [];
+  for (const id of dupList) {
+    const d = await getDoc(doc(db, 'gamers', id));
+    if (!d.exists()) throw new Error('One of the players to merge no longer exists. Refresh and try again.');
+    const dd: any = d.data();
+    dups.push({ id, name: String(dd.name || ''), ownerUid: String(dd.ownerUid || ''), games: Array.isArray(dd.games) ? dd.games : [] });
+  }
+  const all = new Set<string>([keepId, ...dupList]);
+  const dupSet = new Set<string>(dupList);
+
+  // Every match any of them played
+  const byId = new Map<string, any>();
+  for (const id of all) {
+    for (const f of ['aUid', 'bUid']) {
+      const snap = await getDocs(query(collection(db, 'matches'), where(f, '==', id)));
+      snap.docs.forEach((d) => byId.set(d.id, { id: d.id, ...(d.data() as any) }));
+    }
+  }
+  const seen = new Map<string, string>();
+  [...byId.values()]
+    .filter((m) => (m.aUid === keepId || m.bUid === keepId) && matchCounts(m))
+    .forEach((m) => seen.set(resultKey(m, keepId), m.id));
+
+  const rows: MergeRow[] = [];
+  const dupMatches = [...byId.values()]
+    .filter((m) => dupSet.has(m.aUid) || dupSet.has(m.bUid))
+    .sort((a, b) => Number(a.loggedAtMs || 0) - Number(b.loggedAtMs || 0));
+  for (const m of dupMatches) {
+    if (all.has(m.aUid) && all.has(m.bUid)) {
+      rows.push({ m, action: 'drop', why: 'Both sides become the same player' });
+      continue;
+    }
+    const me = dupSet.has(m.aUid) ? m.aUid : m.bUid;
+    if (matchCounts(m)) {
+      const key = resultKey(m, me);
+      if (seen.has(key)) {
+        rows.push({ m, action: 'drop', why: 'Looks like the same result already on the kept player' });
+        continue;
+      }
+      seen.set(key, m.id);
+    }
+    rows.push({ m, action: 'move', why: '' });
+  }
+
+  // The rest of what belongs to the duplicates
+  const extras: MergePlan['extras'] = {};
+  const grab = async (col: string, field: string) => {
+    const out: { id: string; data: any }[] = [];
+    for (const id of dupList) {
+      try {
+        const snap = await getDocs(query(collection(db, col), where(field, '==', id)));
+        snap.docs.forEach((d) => out.push({ id: d.id, data: d.data() }));
+      } catch {
+        // Nothing for this player, or the rules do not let us list it: skip
+      }
+    }
+    extras[col + ':' + field] = out;
+    return out.length;
+  };
+  await Promise.all([
+    grab('seasonJoins', 'gid'),
+    grab('rewardRegs', 'gid'),
+    grab('rewardJoins', 'gid'),
+    grab('challengeApps', 'gid'),
+    grab('pointAdjust', 'gid'),
+    grab('specialBookings', 'gid'),
+    grab('challengeTaps', 'from'),
+    grab('challengeTaps', 'to'),
+    grab('gameContacts', 'from'),
+    grab('gameContacts', 'to'),
+    grab('gamerHides', 'hider'),
+    grab('gamerHides', 'blocked'),
+    grab('gamerClaims', 'gid'),
+    grab('gamerPhones', 'gid'),
+    grab('credits', 'gid'),
+  ]);
+  return { keepId, keepName: String(k.name || ''), keepOwnerUid: String(k.ownerUid || ''), dups, rows, extras, credits: (extras['credits:gid'] || []).length };
+}
+
+/**
+ * Merge players, step 2: do it. keepMatchIds are the matches (from the preview) to move onto the kept player; every other
+ * match of the duplicates is deleted. Matches go first and the duplicate profiles last, so if something fails part-way the
+ * duplicates still exist and the merge can simply be run again.
+ */
+export async function executeMerge(plan: MergePlan, keepMatchIds: string[]): Promise<{ moved: number; dropped: number }> {
+  const { keepId, keepName, keepOwnerUid } = plan;
+  const dupSet = new Set(plan.dups.map((d) => d.id));
+  const keep = new Set(keepMatchIds);
+  let moved = 0;
+  let dropped = 0;
+
+  // 1. Matches
+  let batch = writeBatch(db);
+  let n = 0;
+  const flush = async () => {
+    if (n > 0) await batch.commit();
+    batch = writeBatch(db);
+    n = 0;
+  };
+  for (const r of plan.rows) {
+    const ref = doc(db, 'matches', r.m.id);
+    const selfMatch = (dupSet.has(r.m.aUid) || r.m.aUid === keepId) && (dupSet.has(r.m.bUid) || r.m.bUid === keepId);
+    if (!selfMatch && keep.has(r.m.id)) {
+      const upd: any = {};
+      if (dupSet.has(r.m.aUid)) {
+        upd.aUid = keepId;
+        upd.aName = keepName;
+      }
+      if (dupSet.has(r.m.bUid)) {
+        upd.bUid = keepId;
+        upd.bName = keepName;
+      }
+      if (dupSet.has(r.m.homeUid)) upd.homeUid = keepId;
+      batch.update(ref, upd);
+      moved++;
+    } else {
+      batch.delete(ref);
+      dropped++;
+    }
+    n++;
+    if (n >= 400) await flush();
+  }
+  await flush();
+
+  // 2. Records with an id built from the player id: move to the kept player if it has none, otherwise drop the duplicate's
+  const moveDoc = async (col: string, oldId: string, newId: string, data: any, patch: any) => {
+    const target = doc(db, col, newId);
+    const ex = await getDoc(target);
+    if (!ex.exists()) await setDoc(target, { ...data, ...patch });
+    await deleteDoc(doc(db, col, oldId));
+    return ex;
+  };
+  for (const j of plan.extras['seasonJoins:gid'] || []) {
+    const d = j.data;
+    if (!d.seasonId) { await deleteDoc(doc(db, 'seasonJoins', j.id)); continue; }
+    const ex = await moveDoc('seasonJoins', j.id, `${d.seasonId}_${keepId}`, d, { gid: keepId, ownerUid: keepOwnerUid });
+    // The kept player takes the rules acceptance of the duplicate if it had not accepted yet
+    if (ex.exists() && Number(d.rulesVersion || 0) > Number((ex.data() as any).rulesVersion || 0)) {
+      await updateDoc(doc(db, 'seasonJoins', ex.id), { rulesVersion: d.rulesVersion, rulesAtMs: d.rulesAtMs || Date.now() });
+    }
+  }
+  for (const j of plan.extras['rewardRegs:gid'] || []) {
+    const d = j.data;
+    if (!d.seasonId || !d.game) { await deleteDoc(doc(db, 'rewardRegs', j.id)); continue; }
+    await moveDoc('rewardRegs', j.id, `${d.seasonId}_${keepId}_${d.game}`, d, { gid: keepId, ownerUid: keepOwnerUid });
+  }
+  for (const j of plan.extras['rewardJoins:gid'] || []) {
+    const d = j.data;
+    if (!d.weekKey) { await deleteDoc(doc(db, 'rewardJoins', j.id)); continue; }
+    await moveDoc('rewardJoins', j.id, `${d.weekKey}_${keepId}`, d, { gid: keepId, ownerUid: keepOwnerUid });
+  }
+  for (const j of plan.extras['challengeApps:gid'] || []) {
+    const d = j.data;
+    if (!d.challengeId) { await deleteDoc(doc(db, 'challengeApps', j.id)); continue; }
+    await moveDoc('challengeApps', j.id, `${d.challengeId}_${keepId}`, d, { gid: keepId, ownerUid: keepOwnerUid, name: keepName });
+  }
+
+  // 3. Point adjustments follow the player
+  for (const a of plan.extras['pointAdjust:gid'] || []) {
+    await updateDoc(doc(db, 'pointAdjust', a.id), { gid: keepId, ...(a.data.name ? { name: keepName } : {}) });
+  }
+
+  // 4. Taps, bookings, hides and claims of the duplicates are no longer needed
+  const dropAll: [string, string][] = [
+    ['specialBookings', 'gid'],
+    ['challengeTaps', 'from'],
+    ['challengeTaps', 'to'],
+    ['gameContacts', 'from'],
+    ['gameContacts', 'to'],
+    ['gamerHides', 'hider'],
+    ['gamerHides', 'blocked'],
+    ['gamerClaims', 'gid'],
+  ];
+  for (const [col, field] of dropAll) {
+    for (const x of plan.extras[`${col}:${field}`] || []) await deleteDoc(doc(db, col, x.id)).catch(() => {});
+  }
+
+  // 5. Every number the duplicates used now points to the kept player, so nobody can register them again as a new player
+  const phoneDocs = new Set<string>((plan.extras['gamerPhones:gid'] || []).map((x) => x.id));
+  for (const d of plan.dups) {
+    phoneDocs.add(d.id);
+    try {
+      const c = await getDoc(doc(db, 'gamerContact', d.id));
+      const p = c.exists() ? String((c.data() as any).phone || '') : '';
+      if (p) phoneDocs.add(await gamerIdOf(p));
+    } catch {
+      // No number saved
+    }
+  }
+  const now = Date.now();
+  for (const key of phoneDocs) await setDoc(doc(db, 'gamerPhones', key), { gid: keepId, atMs: now, mergedAtMs: now }, { merge: true });
+
+  // 6. The kept player takes the games of the duplicates too
+  const keeper = await getDoc(doc(db, 'gamers', keepId));
+  const have: string[] = Array.isArray((keeper.data() as any)?.games) ? (keeper.data() as any).games : [];
+  const union = Array.from(new Set([...have, ...plan.dups.flatMap((d) => d.games)]));
+  await updateDoc(doc(db, 'gamers', keepId), { ...(union.length !== have.length ? { games: union } : {}), updatedAtMs: now });
+
+  // 7. The duplicate profiles go last
+  for (const d of plan.dups) {
+    await deleteDoc(doc(db, 'gamerSecret', d.id)).catch(() => {});
+    await deleteDoc(doc(db, 'gamerContact', d.id)).catch(() => {});
+    await deleteDoc(doc(db, 'gamers', d.id));
+  }
+  return { moved, dropped };
+}
+
 export async function setRewardBlocked(gid: string, game: string, on: boolean) {
   await updateDoc(doc(db, 'gamers', gid), { [`rewardBlocked.${game}`]: on });
 }

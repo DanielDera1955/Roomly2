@@ -12,6 +12,7 @@ import {
   myGamer,
   subscribeGamers,
   registerGamer,
+  myGamerPhone,
   getRecentOpponents,
   logResult,
   confirmMatch,
@@ -1168,6 +1169,25 @@ const RegisterSheet: React.FC<{ me: any; season: Season | null; session: { name?
     }
   });
   const [pin, setPin] = useState(session.pin || '');
+  // A player already registered: show the number their profile really has (not the number this phone logged in with),
+  // so saving a small edit never changes it by accident. Typing a different number moves this same player to it.
+  const [savedPhone, setSavedPhone] = useState('');
+  useEffect(() => {
+    if (!me?.id) return;
+    let live = true;
+    myGamerPhone(me.id)
+      .then((p: string) => {
+        if (live && p) {
+          setSavedPhone(p);
+          setPhone(p);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [me?.id]);
+  const changingNumber = Boolean(me?.id && savedPhone && phone !== savedPhone);
   // A player who already has a profile but not this game: they join the game and its reward contest in one go
   const addingGame = Boolean(me && rewardGame && !(me.games || []).includes(rewardGame));
   const needsTick = Boolean(season && season.autoJoin !== false && (!me || addingGame));
@@ -1184,7 +1204,7 @@ const RegisterSheet: React.FC<{ me: any; season: Season | null; session: { name?
     try {
       const auto = Boolean(season && season.autoJoin !== false);
       if (needsTick && !rulesRead) throw new Error('Tick the box to accept the game rules and join.');
-      const created = await registerGamer({ name, school, schoolName: canonicalSchool(schoolName, schools), hostel, phone, pin, games, ids, freeNote });
+      const created = await registerGamer({ meId: me?.id, name, school, schoolName: canonicalSchool(schoolName, schools), hostel, phone, pin, games, ids, freeNote });
       // A new player, or one adding this game, goes straight onto the season table (the rules tick is stored with the join)
       if (needsTick && auto && season) {
         if (!join) await joinSeason(season, created);
@@ -1293,6 +1313,13 @@ const RegisterSheet: React.FC<{ me: any; season: Season | null; session: { name?
           <input value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} inputMode="numeric" type="password" maxLength={6} className={input} placeholder="4 digits" />
         </div>
       </div>
+      {me?.id && (
+        <p className={`-mt-2 text-[10px] ${changingNumber ? 'text-amber-600 font-semibold' : 'text-slate-400'}`}>
+          {changingNumber
+            ? 'You are changing your WhatsApp number. You keep your points, matches and history. Enter your Roomly PIN to confirm. You can change it once every 7 days.'
+            : 'Need a different WhatsApp number? Type it here and save. You keep your points, matches and history.'}
+        </p>
+      )}
       <p className="-mt-2 text-[10px] text-slate-400">Use a number that is on WhatsApp. Roomly reaches you there about results and rewards. Same number and PIN you use at checkout. New to Roomly? Choose a 4-digit PIN now.</p>
       <div>
         <label className={label}>Which games do you play?</label>

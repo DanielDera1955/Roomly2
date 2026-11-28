@@ -577,6 +577,20 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Which player a WhatsApp number belongs to. Written only by the server (api/gamer-phone.js) when a player changes number;
+    // players who never changed number are found by the hash of their number and have no record here.
+    match /gamerPhones/{pk} {
+      allow get: if anyUser();
+      allow list: if isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // A log of number changes (old and new), for Roomly only. Written by the server.
+    match /gamerPhoneChanges/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Who messaged whom through Roomly (needed to log a result). Id = from_to_game.
     match /gameContacts/{id} {
       allow read: if anyUser() || isAdmin();
@@ -699,6 +713,8 @@ service cloud.firestore {
         && exists(/databases/$(database)/documents/seasonJoins/$(request.resource.data.seasonId + '_' + request.resource.data.gid))
         && request.resource.data.game in get(/databases/$(database)/documents/gamers/$(request.resource.data.gid)).data.games
         && get(/databases/$(database)/documents/gamers/$(request.resource.data.gid)).data.get('rewardBlocked', {}).get(request.resource.data.game, false) == false;
+      // Merge players (admin) moves a duplicate's sign-up to the kept player
+      allow create: if isAdmin();
       allow update, delete: if isAdmin();
     }
     match /rewardRegs/{id} {
@@ -712,6 +728,8 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/seasonJoins/$(request.resource.data.seasonId + '_' + request.resource.data.gid)).data.get('rulesVersion', 0) >= 1
         && request.resource.data.game in get(/databases/$(database)/documents/gamers/$(request.resource.data.gid)).data.games
         && get(/databases/$(database)/documents/gamers/$(request.resource.data.gid)).data.get('rewardBlocked', {}).get(request.resource.data.game, false) == false;
+      // Merge players (admin) moves a duplicate's sign-up to the kept player
+      allow create: if isAdmin();
       allow update, delete: if isAdmin();
     }
 

@@ -46,6 +46,10 @@ import {
   issueSpecialCredit,
   removeBooking,
   undoAdjust,
+  removePlayerEntirely,
+  planMerge,
+  executeMerge,
+  type MergePlan,
 } from '../adminGames';
 
 const card = 'p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 space-y-3';
@@ -173,6 +177,191 @@ const SEG_LABEL: Record<Seg, string> = { never: 'Never played', low: 'Low activi
 type View = 'all' | 'league' | 'reward';
 const VIEW_LABEL: Record<View, string> = { all: 'All players', league: 'League table', reward: 'Weekly reward' };
 
+/** Remove a player completely. Shows who is affected first, and asks for the gamer name to confirm. */
+const RemovePlayerPanel: React.FC<{ g: any; gamers: any[]; seasonMatches: any[]; onDone: () => void; onCancel: () => void }> = ({ g, gamers, seasonMatches, onDone, onCancel }) => {
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const opps = useMemo(() => opponentsOf(g.id, seasonMatches, gamers), [g.id, seasonMatches, gamers]);
+  const mine = seasonMatches.filter((m: any) => m.aUid === g.id || m.bUid === g.id).length;
+  const ok = typed.trim().toLowerCase() === String(g.name || '').trim().toLowerCase();
+  return (
+    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 space-y-2">
+      <p className="text-[11px] font-bold text-rose-600">Remove {g.name} completely</p>
+      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+        This deletes the profile, PIN and number, and every match they played ({mine} this season, all games). Their opponents lose the points those matches gave them. This cannot be undone. Credits already issued are not removed.
+      </p>
+      {opps.length > 0 && (
+        <ul className="space-y-0.5">
+          {opps.map((o: any) => (
+            <li key={o.id} className="text-[11px] text-slate-700 dark:text-slate-200">
+              <span className="font-bold">{o.name}</span> loses {o.pts} pts ({o.matches} {o.matches === 1 ? 'match' : 'matches'})
+            </li>
+          ))}
+        </ul>
+      )}
+      <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Type "${g.name}" to confirm`} className={input} />
+      <div className="flex gap-1.5">
+        <button
+          type="button"
+          disabled={!ok || busy}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await removePlayerEntirely(g.id);
+              onDone();
+            } catch (e: any) {
+              window.alert(e?.message || 'Could not remove this player. Check that you are signed in as admin.');
+              setBusy(false);
+            }
+          }}
+          className={`${btn} bg-rose-600 text-white`}
+        >
+          {busy ? 'Removing...' : 'Remove player'}
+        </button>
+        <button type="button" onClick={onCancel} className={`${btn} bg-slate-200 dark:bg-slate-700`}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * Merge players into one. This player (the one whose row you opened) is kept. Pick the duplicates, look at the preview
+ * (every match, with the ones that look like the same result already unticked), then confirm by typing the kept name.
+ */
+const MergePlayersPanel: React.FC<{ g: any; gamers: any[]; phones: Map<string, string>; onDone: () => void; onCancel: () => void }> = ({ g, gamers, phones, onDone, onCancel }) => {
+  const [q, setQ] = useState('');
+  const [picked, setPicked] = useState<string[]>([]);
+  const [plan, setPlan] = useState<MergePlan | null>(null);
+  const [sel, setSel] = useState<Record<string, boolean>>({});
+  const [typed, setTyped] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const norm = (v: any) => String(v || '').trim().toLowerCase();
+  const keepName = norm(g.name);
+  const candidates = useMemo(() => {
+    const t = norm(q);
+    return gamers
+      .filter((x: any) => x.id !== g.id)
+      .map((x: any) => {
+        const phone = String(phones.get(x.id) || '');
+        const same = norm(x.name) === keepName || (keepName.length > 2 && norm(x.name).includes(keepName)) || (norm(x.name).length > 2 && keepName.includes(norm(x.name)));
+        return { x, phone, same };
+      })
+      .filter((c) => (t ? norm(c.x.name).includes(t) || c.phone.includes(t) : c.same))
+      .slice(0, 12);
+  }, [gamers, phones, q, g.id, keepName]);
+  const nameOf = (id: string) => gamers.find((x: any) => x.id === id)?.name || 'Player';
+  const toggle = (id: string) => {
+    setPlan(null);
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  };
+  const ok = norm(typed) === keepName;
+  const keepIds = plan ? plan.rows.filter((r) => r.why !== 'Both sides become the same player' && sel[r.m.id]).map((r) => r.m.id) : [];
+
+  const preview = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      const p = await planMerge(g.id, picked);
+      setPlan(p);
+      const s: Record<string, boolean> = {};
+      p.rows.forEach((r) => (s[r.m.id] = r.action === 'move'));
+      setSel(s);
+    } catch (e: any) {
+      setErr(e?.message || 'Could not prepare the merge.');
+    }
+    setBusy(false);
+  };
+  const run = async () => {
+    if (!plan) return;
+    setBusy(true);
+    setErr('');
+    try {
+      await executeMerge(plan, keepIds);
+      onDone();
+    } catch (e: any) {
+      setErr((e?.message || 'The merge stopped part-way.') + ' The duplicates are still there, so you can run the merge again.');
+      setBusy(false);
+    }
+  };
+  const oppName = (m: any) => (m.aUid === g.id || picked.includes(m.aUid) ? m.bName : m.aName);
+  const mineScore = (m: any) => (picked.includes(m.aUid) || m.aUid === g.id ? `${m.scoreA}-${m.scoreB}` : `${m.scoreB}-${m.scoreA}`);
+  const ex = (k: string) => (plan?.extras[k] || []).length;
+
+  return (
+    <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-sky-200 dark:border-sky-900 space-y-2">
+      <p className="text-[11px] font-bold text-sky-700 dark:text-sky-300">Merge duplicates into {g.name}</p>
+      <p className="text-[11px] text-slate-600 dark:text-slate-300">
+        {g.name} ({phones.get(g.id) || 'no number'}) is the player that stays. Pick the duplicate accounts. Their matches move to {g.name}, the duplicates are deleted, and their numbers will lead to {g.name}.
+      </p>
+      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name or number (same names are shown first)" className={input} />
+      <div className="space-y-1">
+        {candidates.length === 0 && <p className="text-[11px] text-slate-400">No players found. Try part of the name or the number.</p>}
+        {candidates.map(({ x, phone }) => (
+          <label key={x.id} className="flex items-center gap-2 p-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60 text-[11px] cursor-pointer">
+            <input type="checkbox" checked={picked.includes(x.id)} onChange={() => toggle(x.id)} />
+            <span className="font-bold text-slate-900 dark:text-white truncate">{x.name}</span>
+            <span className="text-slate-500 shrink-0">{phone || 'no number'}</span>
+            <span className="text-slate-400 shrink-0">{(x.games || []).map((gm: string) => gameLabel(gm)).join(', ')}</span>
+          </label>
+        ))}
+      </div>
+      {picked.length > 0 && !plan && (
+        <button type="button" disabled={busy} onClick={preview} className={`${btn} bg-sky-600 text-white`}>
+          {busy ? 'Checking...' : `Preview merging ${picked.length} ${picked.length === 1 ? 'player' : 'players'}`}
+        </button>
+      )}
+      {plan && (
+        <div className="space-y-2">
+          <p className="text-[11px] text-slate-700 dark:text-slate-200">
+            Deleted after the merge: {plan.dups.map((d) => `${d.name} (${phones.get(d.id) || 'no number'})`).join(', ')}.
+          </p>
+          <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+            Matches: {keepIds.length} move to {g.name}, {plan.rows.length - keepIds.length} are deleted. Untick a match to delete it, tick one to keep it.
+          </p>
+          <div className="max-h-56 overflow-y-auto space-y-1 pr-1">
+            {plan.rows.length === 0 && <p className="text-[11px] text-slate-400">These accounts have no matches.</p>}
+            {plan.rows.map((r) => (
+              <label key={r.m.id} className={`flex items-start gap-2 p-1.5 rounded-lg text-[11px] cursor-pointer ${r.action === 'drop' ? 'bg-amber-50 dark:bg-amber-950/30' : 'bg-slate-50 dark:bg-slate-800/60'}`}>
+                <input type="checkbox" className="mt-0.5" checked={Boolean(sel[r.m.id])} disabled={r.why === 'Both sides become the same player'} onChange={(e) => setSel({ ...sel, [r.m.id]: e.target.checked })} />
+                <span className="min-w-0">
+                  <span className="font-bold text-slate-900 dark:text-white">
+                    {gameLabel(r.m.game)} vs {oppName(r.m)}, {mineScore(r.m)}
+                  </span>
+                  <span className="text-slate-500"> · {when(Number(r.m.loggedAtMs))} · {r.m.status}</span>
+                  {r.why && <span className="block text-amber-700 dark:text-amber-300">{r.why}</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300">
+            Also moved: {ex('seasonJoins:gid')} season sign-ups, {ex('rewardRegs:gid')} reward sign-ups, {ex('challengeApps:gid')} challenge entries, {ex('pointAdjust:gid')} point changes. Their taps, hides and bookings are removed.
+          </p>
+          {plan.credits > 0 && (
+            <p className="text-[11px] font-bold text-amber-700 dark:text-amber-300">
+              {plan.credits} credit{plan.credits === 1 ? '' : 's'} were issued to the duplicates. They are not moved. Check them in Credits afterwards.
+            </p>
+          )}
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Type "${g.name}" to confirm`} className={input} />
+        </div>
+      )}
+      {err && <p className="text-[11px] font-bold text-rose-600">{err}</p>}
+      <div className="flex gap-1.5">
+        {plan && (
+          <button type="button" disabled={!ok || busy} onClick={run} className={`${btn} bg-sky-600 text-white`}>
+            {busy ? 'Merging...' : `Merge into ${g.name}`}
+          </button>
+        )}
+        <button type="button" onClick={onCancel} className={`${btn} bg-slate-200 dark:bg-slate-700`}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+};
+
 const PlayersTab: React.FC<any> = ({ season, gamers, matches, joins, taps, phones, config, weeks, rewardJoins, credits, refresh }) => {
   const [game, setGame] = useState<string>(GAMES[0].id);
   const [view, setView] = useState<View>('all');
@@ -181,6 +370,8 @@ const PlayersTab: React.FC<any> = ({ season, gamers, matches, joins, taps, phone
   const [flaggedOnly, setFlaggedOnly] = useState(false);
   const [openPanel, setOpenPanel] = useState('');
   const [removed, setRemoved] = useState<any>(null);
+  const [removeRow, setRemoveRow] = useState('');
+  const [mergeRow, setMergeRow] = useState('');
   const nowMs = Date.now();
   // "All games" only makes sense for the weekly reward list
   const activeGame = game === 'all' && view !== 'reward' ? GAMES[0].id : game;
@@ -447,12 +638,42 @@ const PlayersTab: React.FC<any> = ({ season, gamers, matches, joins, taps, phone
               <button type="button" onClick={() => setRewardBlocked(r.g.id, r.game, !blocked)} className={`${btn} text-rose-600`}>
                 {blocked ? 'Allow rewards' : 'Block rewards'}
               </button>
+              <button type="button" onClick={() => setRemoveRow(removeRow === r.g.id ? '' : r.g.id)} className={`${btn} bg-rose-50 dark:bg-rose-950/40 text-rose-600`}>
+                Remove player
+              </button>
+              <button type="button" onClick={() => setMergeRow(mergeRow === r.g.id ? '' : r.g.id)} className={`${btn} bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300`}>
+                Merge players
+              </button>
               {streakish && (
                 <button type="button" onClick={() => setOpenPanel(openPanel === rowKey ? '' : rowKey)} className={`${btn} bg-slate-900 text-white dark:bg-white dark:text-slate-900`}>
                   {openPanel === rowKey ? 'Hide opponents' : 'Opponents and removal'}
                 </button>
               )}
             </div>
+            {mergeRow === r.g.id && (
+              <MergePlayersPanel
+                g={r.g}
+                gamers={gamers}
+                phones={phones}
+                onCancel={() => setMergeRow('')}
+                onDone={() => {
+                  setMergeRow('');
+                  refresh && refresh();
+                }}
+              />
+            )}
+            {removeRow === r.g.id && (
+              <RemovePlayerPanel
+                g={r.g}
+                gamers={gamers}
+                seasonMatches={seasonMatches}
+                onCancel={() => setRemoveRow('')}
+                onDone={() => {
+                  setRemoveRow('');
+                  refresh && refresh();
+                }}
+              />
+            )}
             {openPanel === rowKey && streakish && (
               <div className="p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
                 <p className="text-[11px] text-slate-600 dark:text-slate-300">
