@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw, ChevronDown, ChevronRight, Users, UtensilsCrossed, ShoppingBasket, Store, Crown, Wrench, Repeat, Search, Gamepad2, Trophy, Phone } from 'lucide-react';
+import { RotateCcw, ChevronDown, ChevronRight, Users, UtensilsCrossed, ShoppingBasket, Store, Crown, Wrench, Repeat, Search, Gamepad2, Trophy, Phone, Drumstick, Cable, Cookie, CupSoda, Shirt, Scissors, Printer, PlugZap, BadgeCheck, Timer, Undo2, Footprints, Bike } from 'lucide-react';
 import { subscribeCampusContacts, visibleGroups } from '../contacts.js';
 import { GAMES, fetchLeaders, isRegisteredGamer, restoreGamerFromLogin } from '../hub.js';
 import { getNextBatch, getOutsideChoices, storeGraceOpen, storeRunLeftToday } from '../api.js';
@@ -142,6 +142,87 @@ const HUB_TILES: { section: string; title: string; sub: string; Icon: React.FC<{
   { section: 'lostfound', title: 'Lost & Found', sub: 'Lost or found something?', Icon: Search },
 ];
 
+/** What students ask for, as tappable chips that take them straight to the right section */
+const NEED_CHIPS: { label: string; Icon: React.FC<{ className?: string }>; target: QuickTarget; section?: string }[] = [
+  { label: 'Jollof rice', Icon: UtensilsCrossed, target: 'food' },
+  { label: 'Fried chicken', Icon: Drumstick, target: 'food' },
+  { label: 'USB cables', Icon: Cable, target: 'store' },
+  { label: 'Provisions', Icon: ShoppingBasket, target: 'store' },
+  { label: 'Snacks', Icon: Cookie, target: 'room' },
+  { label: 'Cold drinks', Icon: CupSoda, target: 'room' },
+  { label: 'Laundry', Icon: Shirt, target: 'hub', section: 'services' },
+  { label: 'Barbing', Icon: Scissors, target: 'hub', section: 'services' },
+  { label: 'Printing', Icon: Printer, target: 'hub', section: 'services' },
+  { label: 'Phone charging', Icon: PlugZap, target: 'hub', section: 'services' },
+];
+const NEED_PROMISES: { label: string; Icon: React.FC<{ className?: string }> }[] = [
+  { label: 'Your name on every pack', Icon: BadgeCheck },
+  { label: 'Countdown once you pay', Icon: Timer },
+  { label: 'Late? Full refund', Icon: Undo2 },
+];
+
+/** "Need something in Caritas? Check Roomly.": the opening panel of the home page */
+const NeedPanel: React.FC<{ onOpen: (t: QuickTarget, hubSection?: string) => void }> = ({ onOpen }) => (
+  <div
+    className="relative overflow-hidden rounded-3xl border border-emerald-400/20 text-white shadow-lg shadow-emerald-950/30"
+    style={{
+      backgroundColor: '#06231a',
+      backgroundImage:
+        'radial-gradient(120% 90% at 100% 0%, rgba(45,212,191,.30), transparent 55%), radial-gradient(100% 80% at 0% 100%, rgba(16,185,129,.36), transparent 60%), radial-gradient(rgba(255,255,255,.07) 1px, transparent 1px)',
+      backgroundSize: 'auto, auto, 16px 16px',
+    }}
+  >
+    <style>{`
+      @keyframes rl-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+      .rl-marquee { display: flex; width: max-content; animation: rl-marquee 40s linear infinite; }
+      .rl-marquee:active { animation-play-state: paused; }
+      .rl-fade { -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); }
+      @media (prefers-reduced-motion: reduce) {
+        .rl-marquee { animation: none; }
+        .rl-dup { display: none; }
+        .rl-scroll { overflow-x: auto; }
+      }
+    `}</style>
+    <div className="px-5 pt-5">
+      <h2 className="text-[22px] font-semibold leading-tight tracking-tight">
+        <span className="block whitespace-nowrap">Need something in Caritas?</span>
+        <span className="block bg-gradient-to-r from-emerald-300 via-emerald-200 to-teal-200 bg-clip-text text-transparent">Check Roomly.</span>
+      </h2>
+      <p className="mt-2 text-sm leading-snug text-emerald-50/75">Pick what you need and we take you straight there.</p>
+    </div>
+
+    <div className="rl-fade rl-scroll mt-4 overflow-hidden">
+      <div className="rl-marquee">
+        {[0, 1].map((copy) => (
+          <div key={copy} className={`flex shrink-0 gap-2 pr-2 ${copy === 1 ? 'rl-dup' : ''}`} aria-hidden={copy === 1 ? true : undefined}>
+            {NEED_CHIPS.map(({ label, Icon, target, section }) => (
+              <button
+                key={label}
+                type="button"
+                tabIndex={copy === 1 ? -1 : 0}
+                onClick={() => onOpen(target, section)}
+                className="inline-flex items-center gap-2 h-10 pl-3 pr-4 rounded-full bg-white/10 border border-white/15 text-[13px] font-semibold whitespace-nowrap cursor-pointer active:bg-white/20 transition-colors"
+              >
+                <Icon className="w-4 h-4 text-emerald-300" />
+                {label}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+
+    <div className="mt-4 grid grid-cols-3 gap-2 px-4 py-3.5 border-t border-white/10 bg-black/15">
+      {NEED_PROMISES.map(({ label, Icon }) => (
+        <div key={label} className="flex flex-col items-center gap-1.5 text-center">
+          <Icon className="w-[18px] h-[18px] text-emerald-300" />
+          <span className="text-[11px] font-semibold leading-tight text-emerald-50/85">{label}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+);
+
 /** Home: a tagline, three delivery rows (live status), the how-it-works slot, then the Hostel Hub tiles and the Campus contacts card */
 export const HomeQuickCards: React.FC<{
   onOpen: (t: QuickTarget, hubSection?: string) => void;
@@ -179,14 +260,7 @@ export const HomeQuickCards: React.FC<{
 
   return (
     <div className="space-y-3">
-      <div className="px-1 pt-3 pb-1">
-        <span className="block h-1 w-10 rounded-full bg-gradient-to-r from-[#0e9f55] to-teal-400" aria-hidden="true" />
-        <h2 className="mt-3 text-[21px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
-          <span className="block whitespace-nowrap">Need something in Caritas?</span>
-          <span className="block bg-gradient-to-r from-[#0e9f55] via-emerald-400 to-teal-300 bg-clip-text text-transparent">Check Roomly.</span>
-        </h2>
-        <p className="mt-2.5 text-sm leading-snug text-slate-500 dark:text-slate-400">Pick what you need and we take you straight there.</p>
-      </div>
+      <NeedPanel onOpen={onOpen} />
 
       <p className="px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 dark:text-slate-500">Delivered to you</p>
       <div className="space-y-2.5">
@@ -499,20 +573,54 @@ const HostelLeagueCard: React.FC<{ onOpen: (game?: string) => void; session?: { 
   );
 };
 
+/** The four kinds of partner behind an order: each gets its own icon and colour so the tiles read at a glance */
+const TEAM_LOOK: Record<string, { Icon: React.FC<{ className?: string }>; bg: string; chip: string }> = {
+  'Oye stores': { Icon: Store, bg: 'bg-emerald-50 dark:bg-emerald-950/40', chip: 'bg-emerald-500 text-white' },
+  'Food vendors': { Icon: UtensilsCrossed, bg: 'bg-amber-50 dark:bg-amber-950/30', chip: 'bg-amber-500 text-white' },
+  'Student Runners': { Icon: Footprints, bg: 'bg-sky-50 dark:bg-sky-950/30', chip: 'bg-sky-500 text-white' },
+  'Keke riders': { Icon: Bike, bg: 'bg-violet-50 dark:bg-violet-950/30', chip: 'bg-violet-500 text-white' },
+};
+const TEAM_FALLBACK = { Icon: Users, bg: 'bg-slate-100 dark:bg-slate-800/60', chip: 'bg-slate-500 text-white' };
+
 /** Behind every order: the real people who make the promise happen */
-export const BehindEveryOrder: React.FC = () => (
-  <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-2 pt-4 pb-4">
-    <p className="text-center text-[13px] font-bold tracking-tight text-slate-700 dark:text-slate-200">The team behind every order</p>
-    <div className="mt-3 grid grid-cols-2 gap-2 px-2">
-      {BEHIND_EVERY_ORDER.map((x) => (
-        <div key={x.label} className="min-w-0 flex items-center gap-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5">
-          <p className="shrink-0 text-xl font-black leading-none text-slate-900 dark:text-white tabular-nums">{x.count}</p>
-          <p className="min-w-0 text-[12px] leading-tight font-semibold text-slate-500 dark:text-slate-400">{x.label}</p>
+export const BehindEveryOrder: React.FC = () => {
+  const total = BEHIND_EVERY_ORDER.reduce((n, x) => n + x.count, 0);
+  return (
+    <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-4">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[15px] font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">The team behind every order</p>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{total} real people working on your orders</p>
         </div>
-      ))}
+        <span className="shrink-0 flex -space-x-2" aria-hidden="true">
+          {BEHIND_EVERY_ORDER.map((x) => {
+            const look = TEAM_LOOK[x.label] || TEAM_FALLBACK;
+            return (
+              <span key={x.label} className={`w-8 h-8 rounded-full flex items-center justify-center ring-2 ring-white dark:ring-slate-900 ${look.chip}`}>
+                <look.Icon className="w-4 h-4" />
+              </span>
+            );
+          })}
+        </span>
+      </div>
+      <div className="mt-3.5 grid grid-cols-2 gap-2.5">
+        {BEHIND_EVERY_ORDER.map((x) => {
+          const look = TEAM_LOOK[x.label] || TEAM_FALLBACK;
+          return (
+            <div key={x.label} className={`relative overflow-hidden rounded-2xl p-3 ${look.bg}`}>
+              <look.Icon className="absolute -right-2 -bottom-2 w-16 h-16 text-slate-900/[0.05] dark:text-white/[0.06]" />
+              <span className={`relative w-9 h-9 rounded-xl flex items-center justify-center ${look.chip}`}>
+                <look.Icon className="w-[18px] h-[18px]" />
+              </span>
+              <p className="relative mt-2.5 text-[26px] font-black leading-none tabular-nums text-slate-900 dark:text-white">{x.count}</p>
+              <p className="relative mt-1 text-[12px] font-semibold leading-tight text-slate-600 dark:text-slate-300">{x.label}</p>
+            </div>
+          );
+        })}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /**
  * "My last order: Order again", folded by default (near the Featured row). Open: the last paid order's items

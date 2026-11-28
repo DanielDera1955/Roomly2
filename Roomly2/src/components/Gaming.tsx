@@ -484,13 +484,13 @@ const GamesHome: React.FC<{
   if (topAll.max > 0) {
     if (topAll.leaders.length === 1) {
       const l = topAll.leaders[0];
-      heroSub = `#1 in ${l.label} with ${l.pts} pts`;
+      heroSub = `${l.pts} pts in ${l.label}`;
       if (iLead) {
-        heroHead = 'You have the highest points across all games. Defend it.';
+        heroHead = 'You are #1 overall. Defend it.';
       } else {
         heroHead = (
           <>
-            <span className={nameCls}>{l.name}</span> has the highest points across all games
+            #1 <span className={nameCls}>{l.name}</span> Overall
           </>
         );
         heroSub2 = myTopPts > 0 ? `Win ${winsToBeat} ${winsToBeat === 1 ? 'match' : 'matches'} to beat them` : 'Win a match to get on the board';
@@ -501,20 +501,20 @@ const GamesHome: React.FC<{
         heroHead =
           others.length === 1 ? (
             <>
-              You and <span className={nameCls}>{others[0].name}</span> share the highest points across all games
+              You and <span className={nameCls}>{others[0].name}</span> share #1 overall
             </>
           ) : (
-            <>You and {others.length} others share the highest points across all games</>
+            <>You and {others.length} others share #1 overall</>
           );
         heroSub2 = 'Win a match to take #1 alone';
       } else {
         heroHead =
           topAll.leaders.length === 2 ? (
             <>
-              <span className={nameCls}>{topAll.leaders[0].name}</span> and <span className={nameCls}>{topAll.leaders[1].name}</span> share the highest points across all games
+              <span className={nameCls}>{topAll.leaders[0].name}</span> and <span className={nameCls}>{topAll.leaders[1].name}</span> share #1 overall
             </>
           ) : (
-            <>{topAll.leaders.length} players share the highest points across all games</>
+            <>{topAll.leaders.length} players share #1 overall</>
           );
         heroSub2 = myTopPts > 0 ? `Win ${winsToBeat} ${winsToBeat === 1 ? 'match' : 'matches'} to beat them` : 'Win a match to get on the board';
       }
