@@ -1293,7 +1293,7 @@ export default function App() {
   // RENDER PORTAL 3: CUSTOMER STOREFRONT
   return (
     <div className="min-h-screen bg-[#e8efeb] dark:bg-slate-950 flex justify-center selection:bg-[#0e9f55]/20">
-      <div className="w-full max-w-[480px] bg-[#f4f8f6] dark:bg-slate-900 min-h-screen flex flex-col relative shadow-2xl border-x border-slate-200/60 dark:border-slate-800/60 pb-36">
+      <div className={`w-full max-w-[480px] bg-[#f4f8f6] dark:bg-slate-900 min-h-screen flex flex-col relative shadow-2xl border-x border-slate-200/60 dark:border-slate-800/60 ${totalItemsCount > 0 || customRequest || pairSource ? 'pb-36' : 'pb-6'}`}>
         <AdminSwitcher current="customer" onSelect={handleSelectPortal} />
         {DEMO && (
           <div className="sticky top-0 z-[60] flex justify-center pointer-events-none">
