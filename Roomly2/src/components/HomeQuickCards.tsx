@@ -499,32 +499,28 @@ const HostelLeagueCard: React.FC<{ onOpen: (game?: string) => void; session?: { 
   );
 };
 
-/** The four kinds of partner behind an order: each gets its own icon and colour so the tiles read at a glance */
-const TEAM_LOOK: Record<string, { Icon: React.FC<{ className?: string }>; bg: string; chip: string }> = {
-  'Oye stores': { Icon: Store, bg: 'bg-emerald-50 dark:bg-emerald-950/40', chip: 'bg-emerald-500 text-white' },
-  'Food vendors': { Icon: UtensilsCrossed, bg: 'bg-amber-50 dark:bg-amber-950/30', chip: 'bg-amber-500 text-white' },
-  'Student Runners': { Icon: Footprints, bg: 'bg-sky-50 dark:bg-sky-950/30', chip: 'bg-sky-500 text-white' },
-  'Keke riders': { Icon: Bike, bg: 'bg-violet-50 dark:bg-violet-950/30', chip: 'bg-violet-500 text-white' },
+/** The four kinds of partner behind an order, each with a small plain icon */
+const TEAM_ICON: Record<string, React.FC<{ className?: string }>> = {
+  'Oye stores': Store,
+  'Food vendors': UtensilsCrossed,
+  'Student Runners': Footprints,
+  'Keke riders': Bike,
 };
-const TEAM_FALLBACK = { Icon: Users, bg: 'bg-slate-100 dark:bg-slate-800/60', chip: 'bg-slate-500 text-white' };
 
-/** Behind every order: the real people who make the promise happen. Same compact 2x2 as before, with an icon and a soft tint per group */
+/** Behind every order: a quiet 2x2, one line per group (icon, number, name) so it never competes with the rows below */
 export const BehindEveryOrder: React.FC = () => (
-  <div className="relative overflow-hidden rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5">
-    <span className="pointer-events-none absolute -top-10 left-1/2 -translate-x-1/2 w-56 h-20 rounded-full bg-emerald-400/15 blur-2xl" aria-hidden="true" />
-    <p className="relative text-center text-[14px] font-extrabold leading-tight tracking-tight text-slate-900 dark:text-white">The team behind every order</p>
-    <div className="relative mt-3 grid grid-cols-2 gap-2">
+  <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5">
+    <p className="text-center text-[13px] font-semibold leading-tight text-slate-600 dark:text-slate-300">The team behind every order</p>
+    <div className="mt-2.5 grid grid-cols-2 gap-2">
       {BEHIND_EVERY_ORDER.map((x) => {
-        const look = TEAM_LOOK[x.label] || TEAM_FALLBACK;
+        const Icon = TEAM_ICON[x.label] || Users;
         return (
-          <div key={x.label} className={`flex items-center gap-2.5 rounded-2xl px-2.5 py-2 ${look.bg}`}>
-            <span className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center shadow-sm ${look.chip}`}>
-              <look.Icon className="w-4 h-4" />
-            </span>
-            <span className="min-w-0 leading-none">
-              <span className="block text-[22px] font-black tabular-nums text-slate-900 dark:text-white">{x.count}</span>
-              <span className="block mt-1 text-[11px] font-semibold leading-tight text-slate-600 dark:text-slate-300">{x.label}</span>
-            </span>
+          <div key={x.label} className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-2.5 py-2.5">
+            <Icon className="w-4 h-4 shrink-0 text-[#0e9f55]" />
+            <p className="min-w-0 text-[12px] leading-tight text-slate-500 dark:text-slate-400">
+              <span className="mr-1 text-[14px] font-semibold tabular-nums text-slate-800 dark:text-slate-100">{x.count}</span>
+              {x.label}
+            </p>
           </div>
         );
       })}
