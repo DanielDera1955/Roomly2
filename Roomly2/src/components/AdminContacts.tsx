@@ -109,7 +109,7 @@ export const AdminContacts: React.FC = () => {
                 <input className={field} value={c.name} maxLength={60} onChange={(e) => setContact(gi, ci, { name: e.target.value })} placeholder="Name" />
                 <input className={field} value={c.phone} inputMode="tel" maxLength={16} onChange={(e) => setContact(gi, ci, { phone: cleanContactPhone(e.target.value) })} placeholder="Phone number" />
               </div>
-              <input className={field} value={c.note} maxLength={80} onChange={(e) => setContact(gi, ci, { note: e.target.value })} placeholder="Short note (optional), for example Caritas keke driver" />
+              <input className={field} value={c.note} maxLength={100} onChange={(e) => setContact(gi, ci, { note: e.target.value })} placeholder="Where to find them and when (optional), for example Behind the admin block, 24 hours" />
               <div className="flex items-center justify-between gap-2">
                 <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" checked={c.whatsapp} onChange={(e) => setContact(gi, ci, { whatsapp: e.target.checked })} /> Show a WhatsApp button

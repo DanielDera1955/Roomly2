@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { RotateCcw, ChevronDown, ChevronRight, Users, UtensilsCrossed, ShoppingBasket, Store, Crown, Wrench, Repeat, Search, Gamepad2, Trophy, Phone, Footprints, Bike } from 'lucide-react';
+import { RotateCcw, ChevronDown, ChevronRight, Users, UtensilsCrossed, ShoppingBasket, Store, Crown, Wrench, Repeat, Search, Gamepad2, Trophy, Phone, Footprints, Bike, BookOpen } from 'lucide-react';
 import { subscribeCampusContacts, visibleGroups } from '../contacts.js';
+import { subscribeCampusGuide, visibleEntries } from '../guide.js';
 import { GAMES, fetchLeaders, isRegisteredGamer, restoreGamerFromLogin } from '../hub.js';
 import { getNextBatch, getOutsideChoices, storeGraceOpen, storeRunLeftToday } from '../api.js';
 import { dayWord, timeLabel, timeLabelFull, outsideArriveByFor, INSIDE_ORDER_BY_MIN, INSIDE_ARRIVE_BY_MIN, openDateText, BEHIND_EVERY_ORDER, OUTSIDE_STORE_GRACE_END_MIN, isOutsideSource, foodLateOrderByMin, OUTSIDE_STORE_GRACE_END_MIN as STORE_LATE_MIN } from '../config';
@@ -160,9 +161,13 @@ export const HomeQuickCards: React.FC<{
   afterGames?: React.ReactNode;
   /** Open the Campus contacts page (the fifth card shows once the admin has added contacts) */
   onOpenContacts?: () => void;
-}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts }) => {
+  /** Open the Campus guide page (its card shows once the admin has added tips) */
+  onOpenGuide?: () => void;
+}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts, onOpenGuide }) => {
   const [contactGroups, setContactGroups] = useState<string[]>([]);
   useEffect(() => subscribeCampusContacts((d: any) => setContactGroups(visibleGroups(d).map((g: any) => g.name))), []);
+  const [guideTitles, setGuideTitles] = useState<string[]>([]);
+  useEffect(() => subscribeCampusGuide((d: any) => setGuideTitles(visibleEntries(d).map((e: any) => e.title))), []);
   const [, setTick] = useState(0);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
   useEffect(() => {
@@ -276,6 +281,22 @@ export const HomeQuickCards: React.FC<{
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-extrabold leading-tight text-slate-900 dark:text-white">Campus contacts</span>
               <span className="block mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 truncate">{contactGroups.slice(0, 4).join(', ')}</span>
+            </span>
+            <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
+          </button>
+        )}
+        {guideTitles.length > 0 && onOpenGuide && (
+          <button
+            type="button"
+            onClick={onOpenGuide}
+            className="col-span-2 flex items-center gap-3 p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left cursor-pointer active:scale-[0.98] transition-transform"
+          >
+            <span className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
+              <BookOpen className="w-[18px] h-[18px]" />
+            </span>
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm font-extrabold leading-tight text-slate-900 dark:text-white">Campus guide</span>
+              <span className="block mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 truncate">Tips to do well in Caritas</span>
             </span>
             <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
           </button>

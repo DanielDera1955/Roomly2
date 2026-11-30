@@ -42,6 +42,7 @@ import { CategoryNav, ShopTab } from './components/CategoryNav';
 import { HostelHub } from './components/HostelHub';
 import { GamesPage } from './components/GamesPage';
 import { ContactsPage } from './components/ContactsPage';
+import { GuidePage } from './components/GuidePage';
 import { ShopFlow } from './components/ShopPages';
 import { ListBusiness } from './components/ListBusiness';
 import { VendorEditor } from './components/VendorEditor';
@@ -209,6 +210,7 @@ export default function App() {
   // Games has its own page (Home > Roomly Hostel League). A #games link or a WhatsApp ?game= / ?match= link opens it straight away.
   const [gamesOpen, setGamesOpen] = useState<{ game?: string } | null>(() => (linkOpensGames() ? {} : null));
   const [contactsOpen, setContactsOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
   // A Hostel Hub vendor or service page (with items to start from when reordering)
   // A shared vendor or service link (?shop=ID) opens that page straight away
   const [shopOpen, setShopOpen] = useState<{ id: string; prefill?: Record<string, number> } | null>(() => {
@@ -1403,6 +1405,7 @@ export default function App() {
             session={{ phone, pin }}
             onOpenGames={(game?: string) => setGamesOpen({ game })}
             onOpenContacts={() => setContactsOpen(true)}
+            onOpenGuide={() => setGuideOpen(true)}
             storeOpensAtMs={storeLocked ? storeOpensMs : 0}
             products={products}
             showBehind={false}
@@ -1816,7 +1819,10 @@ export default function App() {
         )}
 
         {/* Campus contacts: its own page */}
-        {contactsOpen && <ContactsPage onClose={() => setContactsOpen(false)} />}
+        {contactsOpen && <ContactsPage onClose={() => setContactsOpen(false)} onOpenGuide={() => setGuideOpen(true)} />}
+
+        {/* Campus guide: its own page (drawn after contacts so it opens on top when started from there) */}
+        {guideOpen && <GuidePage onClose={() => setGuideOpen(false)} />}
 
         {/* A Hostel Hub vendor or service: page, order or request, then WhatsApp */}
         {listOpen && <ListBusiness startKind={listOpen} startHostel={customer?.building || ''} onClose={() => setListOpen(null)} />}

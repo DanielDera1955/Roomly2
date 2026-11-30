@@ -52,7 +52,7 @@ export function cleanGroups(groups) {
       name: text(g.name, 40),
       contacts: (Array.isArray(g.contacts) ? g.contacts : [])
         .slice(0, 30)
-        .map((c) => ({ id: text(c.id, 20) || uid(), name: text(c.name, 60), note: text(c.note, 80), phone: cleanContactPhone(c.phone), whatsapp: Boolean(c.whatsapp) }))
+        .map((c) => ({ id: text(c.id, 20) || uid(), name: text(c.name, 60), note: text(c.note, 100), phone: cleanContactPhone(c.phone), whatsapp: Boolean(c.whatsapp) }))
         .filter((c) => c.name),
     }))
     .filter((g) => g.name);

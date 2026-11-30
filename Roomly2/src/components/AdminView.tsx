@@ -47,6 +47,7 @@ import { AdminLeague } from './AdminLeague';
 import { AdminAlerts } from './AdminAlerts';
 import { AdminShops, useNewShopApplications } from './AdminShops';
 import { AdminContacts } from './AdminContacts';
+import { AdminGuide } from './AdminGuide';
 import { AdminPriceLists } from './AdminPriceLists';
 import { AdminDispatch, AdminTeam, AdminMoney, useOpenSettlements, needsAction } from './AdminDispatch';
 import { AdminInsights } from './AdminInsights';
@@ -718,7 +719,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
             }`}
           >
             <PhoneIcon className="w-3.5 h-3.5" />
-            <span>Contacts</span>
+            <span>Contacts &amp; Guide</span>
           </button>
 
           <button
@@ -826,7 +827,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
 
         {/* ================= HOSTEL HUB & GAMING ================= */}
         {currentTab === 'hub' && <AdminHub />}
-        {currentTab === 'contacts' && <AdminContacts />}
+        {currentTab === 'contacts' && (
+          <>
+            <AdminContacts />
+            <AdminGuide />
+          </>
+        )}
         {currentTab === 'league' && <AdminLeague />}
         {currentTab === 'alerts' && <AdminAlerts />}
 
