@@ -1025,6 +1025,15 @@ service cloud.firestore {
          && request.resource.data.packPhoto is string
          && request.resource.data.packPhoto.size() <= 600
          && request.resource.data.packPhoto.matches('https://res[.]cloudinary[.]com/.*')) ||
+        // Operators say how a packed order is marked (the student's phone number or name) when there is no photo
+        (((isOperator('store') && resource.data.get('cart', '') == 'store') || (isOperator('food') && resource.data.get('cart', '') == 'food'))
+         && resource.data.payReady == true
+         && resource.data.get('operatorId', '') in ['', request.auth.uid]
+         && resource.data.paymentStatus == 'payment_confirmed'
+         && resource.data.status != 'Delivered'
+         && resource.data.status != 'Cancelled'
+         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['packMark'])
+         && request.resource.data.packMark in ['phone', 'name']) ||
         // Operators move their own paid, undelivered outside order to their next available day (only the day changes)
         (((isOperator('store') && resource.data.get('cart', '') == 'store') || (isOperator('food') && resource.data.get('cart', '') == 'food'))
          && resource.data.payReady == true

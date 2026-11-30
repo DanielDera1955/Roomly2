@@ -19,6 +19,7 @@ import {
   gateCanAskAgain,
   moveOrderToNextDay,
   addPackagePhoto,
+  setPackMark,
   isRoomlyOrder,
 } from '../api.js';
 import { BatchSwitches, OperatorOverridePanel } from './BatchSwitches';
@@ -727,7 +728,8 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({ onBack }) => {
                       const ask = isAdmin
                         ? `Mark ${o.name}'s order as delivered? The student sees it will be at the school gate in under 15 minutes, so only tap this as it leaves.`
                         : `Tell Roomly ${o.name}'s order has left? Roomly confirms it, then the student sees it will be at the school gate in under 15 minutes. Only tap this as it leaves.`;
-                      if (window.confirm(ask)) setStatus(o, 'sent');
+                      const noMark = !o.packPhoto && !o.packMark;
+                      if (window.confirm(noMark ? `${ask}\n\nNo package photo or "packed with" mark was added, so the student will not know how to spot it.` : ask)) setStatus(o, 'sent');
                     }}
                     className="w-full py-3 rounded-xl text-sm font-bold bg-[#0e9f55] text-white disabled:opacity-40 cursor-pointer"
                   >
@@ -814,6 +816,36 @@ const PackagePhoto: React.FC<{ o: OrderRecord; canEdit: boolean }> = ({ o, canEd
         </label>
       )}
       {canEdit && !url && <p className="text-[11px] text-slate-500 text-center">The student sees this photo, so they know exactly what to collect at the gate.</p>}
+      {canEdit && !url && (
+        <div className="space-y-1">
+          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 text-center">No photo? Tell the student how it is marked</p>
+          <div className="grid grid-cols-2 gap-1.5">
+            {([['phone', 'Packed with phone number'], ['name', 'Packed with name']] as const).map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                disabled={busy}
+                onClick={async () => {
+                  setBusy(true);
+                  try {
+                    await setPackMark(o.id, k);
+                  } catch (e: any) {
+                    window.alert(e?.message || 'Could not save that. Check your connection and try again.');
+                  }
+                  setBusy(false);
+                }}
+                className={`py-2 rounded-xl text-[11px] font-bold cursor-pointer disabled:opacity-40 ${
+                  o.packMark === k
+                    ? 'bg-[#0e9f55] text-white'
+                    : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       {big && url && (
         <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-3" onClick={() => setBig(false)}>
           <button type="button" aria-label="Close" className="absolute top-4 right-4 p-2 rounded-full bg-white/15 text-white cursor-pointer">

@@ -69,6 +69,8 @@ export interface OrderRecord {
   packPhoto?: string;
   packPhotoAt?: string;
   packPhotoBy?: string;
+  /** When there is no package photo: how the packed order is marked, so the student can spot it at the gate */
+  packMark?: 'phone' | 'name';
   phone: string;
   name: string;
   area: string;

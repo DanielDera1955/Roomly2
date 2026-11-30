@@ -71,6 +71,46 @@ import { AdminView } from './components/AdminView';
 const sectionTitle = (side: 'inside' | 'outside', tab: string) =>
   side === 'inside' ? (tab === 'food' ? 'Cooked Food' : 'School Canteen Items') : tab === 'food' ? 'Food Outside School' : 'Store Items Outside School';
 
+const PENDING_ORDER_KEY = 'roomly_pending_order';
+
+/** Remember an order that still needs payment, in the page link and on this device, so a refresh brings it back */
+function rememberPendingOrder(id: string) {
+  try {
+    localStorage.setItem(PENDING_ORDER_KEY, id);
+  } catch (e) {}
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.set('order', id);
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) {}
+}
+function pendingOrderId(): string {
+  let id = '';
+  try {
+    id = new URLSearchParams(window.location.search).get('order') || localStorage.getItem(PENDING_ORDER_KEY) || '';
+  } catch (e) {}
+  id = id.trim().toUpperCase();
+  return /^RM-\d{4}-[A-Z0-9]{4}$/.test(id) ? id : '';
+}
+function forgetPendingOrder() {
+  try {
+    localStorage.removeItem(PENDING_ORDER_KEY);
+  } catch (e) {}
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.has('order')) {
+      u.searchParams.delete('order');
+      window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+  } catch (e) {}
+}
+/** Not paid yet, not cancelled, and the payment window is still open */
+function isPayableOrder(o: any): boolean {
+  return Boolean(
+    o && o.paymentStatus === 'unpaid' && o.status !== 'Cancelled' && (!o.paymentDeadline || Date.parse(o.paymentDeadline) > Date.now())
+  );
+}
+
 export default function App() {
   // Theme state
   const [darkMode, setDarkMode] = useState<boolean>(() => {
@@ -468,6 +508,28 @@ export default function App() {
     setHistoryOrders((prev) => prev.map((r) => (r.id === o.id ? o : r)));
   };
 
+  // An order still waiting for payment comes back after a refresh: the app can reload while the student is in their bank app
+  useEffect(() => {
+    const id = pendingOrderId();
+    if (!id) return;
+    let live = true;
+    getOrderById(id).then((o: any) => {
+      if (!live) return;
+      if (o && isPayableOrder(o)) {
+        setActiveOrder(o as OrderRecord);
+        setIsTrackerOpen(true);
+      } else {
+        forgetPendingOrder();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  useEffect(() => {
+    if (activeOrder && !isPayableOrder(activeOrder) && pendingOrderId() === activeOrder.id) forgetPendingOrder();
+  }, [activeOrder]);
+
   // Live updates for the order the customer is tracking
   useEffect(() => {
     if (!activeOrder?.id) return;
@@ -850,6 +912,7 @@ export default function App() {
       const newOrder = order as OrderRecord;
       setActiveOrder(newOrder);
       setRecentOrders((prev) => [newOrder, ...prev]);
+      rememberPendingOrder(newOrder.id);
 
       // Only the cart that was checked out is emptied; the other carts stay
       const placed: CartKind = orderPayload.cart || 'inside';
@@ -1024,14 +1087,14 @@ export default function App() {
   }, [sourceMode, selectedTab, selectedFilter, searchQuery]);
   const visibleProducts = filteredProducts.slice(0, visibleCount);
 
-  // Orders for the Active Orders & History screen: only paid ones (or pay on delivery),
-  // plus the order just placed in this session so the student can still pay for it
+  // Orders for the Active Orders & History screen: paid ones (or pay on delivery), plus an unpaid order that can still be paid
+  // (the one just placed, or one the student can find again after a refresh)
   const screenOrders = useMemo(() => {
     const byId = new Map<string, OrderRecord>();
     [...historyOrders, ...recentOrders].forEach((o) => byId.set(o.id, o));
     if (activeOrder) byId.set(activeOrder.id, activeOrder);
     return Array.from(byId.values())
-      .filter((o) => o.paymentStatus !== 'unpaid' || o.id === activeOrder?.id)
+      .filter((o) => o.paymentStatus !== 'unpaid' || o.id === activeOrder?.id || isPayableOrder(o))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   }, [historyOrders, recentOrders, activeOrder]);
   const activeOrderCount = screenOrders.filter((o) => isActiveOrder(o)).length;

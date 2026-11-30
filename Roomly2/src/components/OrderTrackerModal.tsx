@@ -436,6 +436,18 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
 
               {/* The operator's photo of the packed order: what to collect at the gate */}
               {currentOrder.packPhoto && <PackagePhotoCard url={currentOrder.packPhoto} by={currentOrder.packPhotoBy || currentOrder.operatorName || ''} />}
+              {/* No photo: how the pack is marked, so the student can spot it at the gate */}
+              {!currentOrder.packPhoto && currentOrder.packMark && (
+                <div className="rounded-2xl border-2 border-[#0e9f55] bg-white dark:bg-slate-900 px-3 py-3">
+                  <p className="text-xs font-extrabold text-[#0b8044] dark:text-emerald-400">How to spot your order</p>
+                  <p className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                    {currentOrder.packMark === 'phone'
+                      ? `Packed with your phone number on it: ${currentOrder.phone}`
+                      : `Packed with your name on it: ${currentOrder.name}`}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Look for this when you collect it at the gate.</p>
+                </div>
+              )}
 
               {/* Delivery window and location */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 space-y-3">

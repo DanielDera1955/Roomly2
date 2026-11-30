@@ -3037,6 +3037,20 @@ export async function addPackagePhoto(orderId, file) {
   return url;
 }
 
+/**
+ * Operator: when there is no package photo, say how the order is marked: with the student's phone number or their name.
+ * The student sees it on their order so they know which pack is theirs at the gate.
+ */
+export async function setPackMark(orderId, mark) {
+  if (mark !== 'phone' && mark !== 'name') throw new Error('Choose phone number or name.');
+  const updated = await patchOrder(orderId, (o) => {
+    o.packMark = mark;
+  });
+  if (!updated) throw new Error('Order not found.');
+  logActivity('order', `marked ${orderLabel(updated)} as packed with the student's ${mark === 'phone' ? 'phone number' : 'name'}`, orderId);
+  return mark;
+}
+
 /** Live list of PAID orders (payment marked as sent) that contain this operator's items. kind: 'store' | 'food' */
 export function subscribeOperatorOrders(kind, cb) {
   const field = kind === 'food' ? 'hasFood' : 'hasStore';
