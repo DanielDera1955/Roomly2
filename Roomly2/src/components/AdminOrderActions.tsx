@@ -8,6 +8,7 @@ import {
   updatePartStatus,
   moveOrderToNextDay,
   addPackagePhoto,
+  setPackMark,
   contactPhoneFor,
   isRoomlyOrder,
   roomlyPayoutOf,
@@ -303,6 +304,14 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
     .filter((x, k, a) => x !== '' || (k > 0 && a[k - 1] !== ''))
     .join('\n');
   const wa = `https://wa.me/${storePhone ? waNumber(storePhone) : ''}?text=${encodeURIComponent(msg)}`;
+  // No photo: say how the pack is marked, so the student can spot it at the gate (they see it on their order)
+  const markBtns = !o.packPhoto
+    ? (['phone', 'name'] as const).map((k) => (
+        <button key={k} type="button" disabled={!!busy} className={o.packMark === k ? primary : plain} onClick={() => run('mark', () => setPackMark(o.id, k))}>
+          {k === 'phone' ? 'Packed with phone number' : 'Packed with name'}
+        </button>
+      ))
+    : null;
 
   return (
     <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2">
@@ -322,6 +331,7 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
           <button type="button" disabled={!!busy} className={plain} onClick={() => fileRef.current?.click()}>
             {busy === 'photo' ? 'Uploading...' : o.packPhoto ? 'Change photo' : 'Add packed photo'}
           </button>
+          {markBtns}
           <input
             ref={fileRef}
             type="file"
@@ -342,6 +352,7 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
           <button type="button" disabled={!!busy} className={plain} onClick={() => fileRef.current?.click()}>
             {busy === 'photo' ? 'Uploading...' : o.packPhoto ? 'Change photo' : 'Add packed photo'}
           </button>
+          {markBtns}
           <input
             ref={fileRef}
             type="file"
