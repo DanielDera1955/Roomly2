@@ -17,6 +17,8 @@ import {
   STORE_CONFIG,
   DELIVERY_BATCHES,
   deliveryFeeFor,
+  FREE_FIRST_DELIVERY_ON,
+  FREE_DELIVERY_VALUE,
   isBagOfWater,
   nextBatchId,
   getBookableSlots,
@@ -1919,7 +1921,11 @@ export async function updateMyProfile(phone, pin, changes = {}) {
   // Mark the new number as a returning customer so it asks for the PIN next time
   if (newPhone !== p) {
     try {
-      await setDoc(doc(db, 'phones', await phoneKey(newPhone)), { ordersCount: 1, deliveredCount: 0 });
+      // The free first delivery stays with the person: a number that already ordered doesn't get a new one by moving
+      const oldPh = await getDoc(doc(db, 'phones', await phoneKey(p)));
+      const od = oldPh.exists() ? oldPh.data() : null;
+      const carry = od && (od.freeDeliveryOrderId || Number(od.ordersCount || 0) > 0 || Number(od.deliveredCount || 0) > 0) ? String(od.freeDeliveryOrderId || 'moved') : '';
+      await setDoc(doc(db, 'phones', await phoneKey(newPhone)), { ordersCount: 1, deliveredCount: 0, ...(carry ? { freeDeliveryOrderId: carry } : {}) });
     } catch (e) {
       console.error(e);
     }
@@ -2315,6 +2321,50 @@ export async function isBannedFromRoomly(phone) {
   return false;
 }
 
+/**
+ * Free first delivery. The phones/{hash} counter doc keeps freeDeliveryOrderId: the order that used the free delivery.
+ * It is given back (checked when read) if that order was cancelled, never paid in time, or refunded because it was late or failed.
+ * Once a number has had an order delivered, it is no longer a first-time customer.
+ * @returns {Promise<{eligible: boolean, marker: string}>} marker = the order id still holding it ('' when free)
+ */
+export async function freeDeliveryCheck(pk, known) {
+  const marker = String((known && known.freeDeliveryOrderId) || '');
+  if (!FREE_FIRST_DELIVERY_ON) return { eligible: false, marker };
+  if (!known) return { eligible: true, marker: '' };
+  if (Number(known.deliveredCount || 0) > 0) return { eligible: false, marker };
+  if (!marker) return { eligible: true, marker: '' };
+  try {
+    const os = await getDoc(doc(db, 'orders', marker));
+    if (!os.exists()) return { eligible: false, marker };
+    const o = os.data();
+    const refunds = o.refunds || [];
+    const refunded = refunds.reduce((t, r) => t + (Number(r.amount) || 0), 0);
+    const failedRefund = refunds.some((r) => /late|fail|not deliver|never/i.test(`${r.category || ''} ${r.reason || ''}`));
+    const expiredUnpaid = o.paymentStatus === 'unpaid' && Date.now() > Date.parse(o.paymentDeadline || '');
+    const dead = o.status === 'Cancelled' || expiredUnpaid || failedRefund || (refunded > 0 && refunded >= Number(o.totalAmount || 0));
+    if (!dead) return { eligible: false, marker };
+    await updateDoc(doc(db, 'phones', pk), { freeDeliveryOrderId: '' });
+    return { eligible: true, marker: '' };
+  } catch (e) {
+    return { eligible: false, marker };
+  }
+}
+
+/** For the cart and the notification bell: does this phone still have its free first delivery? null = can't tell */
+export async function getFreeDeliveryState(phone) {
+  const p = normalizePhone(phone || '');
+  if (!isValidNigerianPhone(p)) return null;
+  try {
+    const pk = await phoneKey(p);
+    const ps = await getDoc(doc(db, 'phones', pk));
+    const known = ps.exists() ? ps.data() : null;
+    const r = await freeDeliveryCheck(pk, known);
+    return { eligible: r.eligible, hasHistory: Boolean(known && Number(known.ordersCount || 0) > 0) };
+  } catch (e) {
+    return null;
+  }
+}
+
 export async function createOrder(orderPayload) {
   if (DEMO) return demoCreateOrder(orderPayload);
   const phone = normalizePhone(orderPayload.phone);
@@ -2380,7 +2430,16 @@ export async function createOrder(orderPayload) {
     creditApplied = Math.min(creditValue, subtotal);
     if (creditApplied <= 0) throw new Error('Add items to your cart to use this credit.');
   }
-  const totalAmount = subtotal + deliveryFee - creditApplied;
+  // Free first delivery: the standard fee only (never express); a late fee still pays the difference
+  let deliveryDiscount = 0;
+  const freeState = await freeDeliveryCheck(pk, known);
+  const freeMarker = freeState.marker;
+  if (freeState.eligible && !isExpress && deliveryFee > 0) {
+    deliveryDiscount = Math.min(FREE_DELIVERY_VALUE, deliveryFee);
+  } else if (orderPayload.freeDelivery) {
+    throw new Error('Your free first delivery is no longer available. Please check your order total and place it again.');
+  }
+  const totalAmount = subtotal + deliveryFee - creditApplied - deliveryDiscount;
 
   // Everyone pays first (pay on delivery has been removed)
   const paymentMethod = 'pay_now';
@@ -2472,6 +2531,7 @@ export async function createOrder(orderPayload) {
     deliveryFee,
     totalAmount,
     ...(creditRef ? { creditId: creditRef.id, creditApplied, creditValue } : {}),
+    ...(deliveryDiscount > 0 ? { deliveryDiscount, freeDelivery: true, pk } : {}),
     status: 'Received',
     createdAt: createdAtIso,
     estimatedDeliveryTime: batchMeta?.timeWindow || 'Next delivery batch',
@@ -2522,12 +2582,13 @@ export async function createOrder(orderPayload) {
       contactedList: existingProfile?.contactedList || undefined,
     })
   );
-  batch.set(
-    phoneRef,
-    known
-      ? { ordersCount: (known.ordersCount || 0) + 1, deliveredCount: known.deliveredCount || 0 }
-      : { ordersCount: 1, deliveredCount: 0 }
-  );
+  // freeDeliveryOrderId: the order that used this number's free first delivery (kept on later orders)
+  const freeMark = deliveryDiscount > 0 ? orderId : freeMarker;
+  batch.set(phoneRef, {
+    ordersCount: known ? (known.ordersCount || 0) + 1 : 1,
+    deliveredCount: known ? known.deliveredCount || 0 : 0,
+    ...(freeMark ? { freeDeliveryOrderId: freeMark } : {}),
+  });
   try {
     await batch.commit();
   } catch (err) {
@@ -3234,7 +3295,8 @@ async function insideProfitOf(order) {
     spent += c.cost;
     estimated = estimated || c.estimated;
   }
-  const fee = order.deliveryFee || 0;
+  // A free first delivery is Roomly's cost: only what the student really paid counts as delivery income
+  const fee = Math.max(0, (order.deliveryFee || 0) - (order.deliveryDiscount || 0));
   return { paid, spent, fee, profit: Math.max(0, paid - spent) + fee, estimated };
 }
 

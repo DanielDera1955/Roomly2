@@ -1190,6 +1190,12 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
                       <span>Delivery</span>
                       <span>₦{(currentOrder.deliveryFee || 0).toLocaleString()}</span>
                     </div>
+                    {(currentOrder.deliveryDiscount || 0) > 0 && (
+                      <div className="flex justify-between text-[#0b8044] dark:text-emerald-400 font-semibold">
+                        <span>First order free delivery</span>
+                        <span>-₦{(currentOrder.deliveryDiscount || 0).toLocaleString()}</span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-sm font-bold text-slate-900 dark:text-white pt-1">
                       <span>Total</span>
                       <span className="text-[#0e9f55]">₦{currentOrder.totalAmount.toLocaleString()}</span>

@@ -602,6 +602,13 @@ export const startLabel = (opt: BatchOption): string => {
  * Inside school: a flat ₦500 on every order (the runner's pay). Outside-school items: ₦800.
  * small/large are kept equal so older screens that compare them stay quiet.
  */
+/**
+ * Free first delivery: a phone number's first order has the standard delivery fee (₦500) free.
+ * A late-order fee or express is not covered (the student pays the difference). Set the switch to false to stop it.
+ */
+export const FREE_FIRST_DELIVERY_ON = true;
+export const FREE_DELIVERY_VALUE = 500;
+
 export const DELIVERY_FEES = { small: 500, large: 500, threshold: 4000 };
 /** A bag of water, by name: it has "bag" and "water" in it (for example "Sachet Water (Full Bag of 20)") */
 export const isBagOfWater = (name?: string): boolean => /bag/i.test(name || '') && /water/i.test(name || '');

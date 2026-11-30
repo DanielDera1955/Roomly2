@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Bell, X, Volume2, VolumeX } from 'lucide-react';
 import { useNotices } from '../notices';
 import { isSoundOn, setSoundOn } from '../sound';
+import { FREE_FIRST_DELIVERY_ON } from '../config';
 
 /** Bell with a red unread count. Replaces the sound button; sound is switched inside the panel. */
 export const NotificationBell: React.FC<{ phone?: string; signedIn: boolean; className?: string }> = ({ phone = '', signedIn, className = '' }) => {
@@ -42,7 +43,15 @@ export const NotificationBell: React.FC<{ phone?: string; signedIn: boolean; cla
               </button>
             </div>
             {!signedIn ? (
-              <p className="text-sm text-slate-500">Sign in to see your notices, like a Games credit you have won.</p>
+              <div className="space-y-2">
+                {FREE_FIRST_DELIVERY_ON && (
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                    <p className="text-sm font-bold text-slate-900 dark:text-white">Your first delivery is free</p>
+                    <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">New to Roomly? The delivery fee on your first order is free. It is applied automatically at checkout.</p>
+                  </div>
+                )}
+                <p className="text-sm text-slate-500">Sign in to see your notices, like a Games credit you have won.</p>
+              </div>
             ) : notices.length === 0 ? (
               <p className="text-sm text-slate-500">Nothing new right now.</p>
             ) : (

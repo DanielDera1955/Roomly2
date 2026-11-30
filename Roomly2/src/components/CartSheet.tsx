@@ -19,9 +19,9 @@ import {
 } from 'lucide-react';
 import { CartItem, CustomerProfile, DeliveryBatchId } from '../types';
 import { getMyCredits, usableCredit, timeLeft, type Credit } from '../credits';
-import { HOSTELS, BOYS_HOSTELS, GIRLS_HOSTELS, GIRLS_SIDE_OPEN, GIRLS_SOON_MSG, HOSTEL_FLOORS, hostelSideOf, splitFloorRoom, DELIVERY_FEES, deliveryFeeFor, isBagOfWater, CartKind, CART_LABEL, OUT_OF_STOCK_LABEL, OutOfStockChoice, slotsForDay, cartOf, EXPRESS_FEE, EXPRESS_REFUND, EXPRESS_MINUTES, dayWord, longDayLabel, outsideDeliveryText, outsideBannerFor, outsideArriveByFor, timeLabel, timeLabelFull, OUTSIDE_DELIVERY_FEE, outsideLaunchOn, requestReplyInfo, arrivalText, OUTSIDE_STORE_GRACE_END_MIN, isLateFoodOpen, lateFoodFee } from '../config';
+import { HOSTELS, BOYS_HOSTELS, GIRLS_HOSTELS, GIRLS_SIDE_OPEN, GIRLS_SOON_MSG, HOSTEL_FLOORS, hostelSideOf, splitFloorRoom, DELIVERY_FEES, deliveryFeeFor, isBagOfWater, CartKind, CART_LABEL, OUT_OF_STOCK_LABEL, OutOfStockChoice, slotsForDay, cartOf, EXPRESS_FEE, EXPRESS_REFUND, EXPRESS_MINUTES, dayWord, longDayLabel, outsideDeliveryText, outsideBannerFor, outsideArriveByFor, timeLabel, timeLabelFull, OUTSIDE_DELIVERY_FEE, outsideLaunchOn, requestReplyInfo, arrivalText, OUTSIDE_STORE_GRACE_END_MIN, isLateFoodOpen, lateFoodFee, FREE_FIRST_DELIVERY_ON, FREE_DELIVERY_VALUE } from '../config';
 import { getNextBatch, getOutsideChoices, getExpressRunners, paystackFor, collectsAsRoomly, storeGraceOpen } from '../api.js';
-import { isValidNigerianPhone, isValidPin, normalizePhone } from '../api.js';
+import { isValidNigerianPhone, isValidPin, normalizePhone, getFreeDeliveryState } from '../api.js';
 
 interface CartSheetProps {
   /** When this cart's section starts taking orders (ms). Before then the cart is kept but can't be paid. 0 = open now. */
@@ -76,6 +76,8 @@ interface CartSheetProps {
     paymentMethod: 'pay_now' | 'pay_on_delivery';
     subtotal: number;
     deliveryFee: number;
+    /** Free first delivery applied on this order */
+    freeDelivery?: boolean;
     totalAmount: number;
     cart: CartKind;
     operatorId?: string;
@@ -310,7 +312,21 @@ export const CartSheet: React.FC<CartSheetProps> = ({
   const creditEligible = (cart === 'inside' || cart === 'food') && !isExpress && collectsAsRoomly(cart);
   const credit = creditEligible ? usableCredit(credits) : null;
   const creditApplied = credit && useCredit ? Math.min(credit.value, itemTotal) : 0;
-  const payTotal = grandTotal - creditApplied;
+  // Free first delivery: the standard delivery fee is free on a phone number's first order (never express)
+  const [freeFirst, setFreeFirst] = useState<{ eligible: boolean; hasHistory: boolean } | null>(null);
+  useEffect(() => {
+    if (!FREE_FIRST_DELIVERY_ON || !isValidNigerianPhone(phone)) {
+      setFreeFirst(null);
+      return;
+    }
+    let live = true;
+    getFreeDeliveryState(phone).then((s: any) => live && setFreeFirst(s));
+    return () => {
+      live = false;
+    };
+  }, [phone]);
+  const deliveryDiscount = FREE_FIRST_DELIVERY_ON && freeFirst?.eligible && !isExpress && deliveryFee > 0 ? Math.min(FREE_DELIVERY_VALUE, deliveryFee) : 0;
+  const payTotal = grandTotal - creditApplied - deliveryDiscount;
 
   const hasCustomRequest = Boolean(customRequest && customRequest.trim().length > 0);
   const isPhoneValid = isValidNigerianPhone(phone);
@@ -429,6 +445,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
         paymentMethod: 'pay_now',
         subtotal: itemTotal,
         deliveryFee,
+        freeDelivery: deliveryDiscount > 0,
         totalAmount: payTotal,
         credit: creditApplied > 0 && credit ? { id: credit.id, value: credit.value } : undefined,
         cart,
@@ -1194,10 +1211,19 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                   )}
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-300 text-right">
                     {lateFood && <span className="block text-[10px] font-bold text-amber-600 dark:text-amber-400">Late order</span>}
-                    {cart !== 'inside' && !lateFood && outsideLaunchOn() && (
-                      <span className="block text-[10px] font-medium line-through text-slate-400">₦{OUTSIDE_DELIVERY_FEE.toLocaleString()}</span>
+                    {deliveryDiscount > 0 ? (
+                      <>
+                        <span className="block text-[10px] font-medium line-through text-slate-400">₦{deliveryFee.toLocaleString()}</span>
+                        <span className="text-[#0e9f55]">{deliveryFee - deliveryDiscount > 0 ? `₦${(deliveryFee - deliveryDiscount).toLocaleString()}` : 'Free'}</span>
+                      </>
+                    ) : (
+                      <>
+                        {cart !== 'inside' && !lateFood && outsideLaunchOn() && (
+                          <span className="block text-[10px] font-medium line-through text-slate-400">₦{OUTSIDE_DELIVERY_FEE.toLocaleString()}</span>
+                        )}
+                        ₦{deliveryFee.toLocaleString()}
+                      </>
                     )}
-                    ₦{deliveryFee.toLocaleString()}
                   </span>
                 </div>
               </div>
@@ -1322,6 +1348,21 @@ export const CartSheet: React.FC<CartSheetProps> = ({
               <p className="-mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
                 Late order: ₦{lateFoodFee().toLocaleString()} delivery, at the gate before {gateTimeOf(chosen?.batch?.id)}. Order before the normal cut-off next time to pay ₦{deliveryFeeFor(itemTotal, true, false, false).toLocaleString()}.
               </p>
+            )}
+            {deliveryDiscount > 0 && (
+              <div className="flex justify-between font-semibold text-[#0b8044] dark:text-emerald-400">
+                <span>First order free delivery</span>
+                <span className="font-mono tabular-nums">-₦{deliveryDiscount.toLocaleString()}</span>
+              </div>
+            )}
+            {deliveryDiscount === 0 && !isExpress && FREE_FIRST_DELIVERY_ON && freeFirst && !freeFirst.eligible && freeFirst.hasHistory && (
+              <div className="flex justify-between text-slate-400 dark:text-slate-600 line-through">
+                <span>First order free delivery</span>
+                <span className="font-mono tabular-nums">-₦{FREE_DELIVERY_VALUE.toLocaleString()}</span>
+              </div>
+            )}
+            {!isExpress && FREE_FIRST_DELIVERY_ON && !isValidNigerianPhone(phone) && (
+              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">New to Roomly? Your first order has free delivery. It is applied when you enter your number.</p>
             )}
             {/* Delivery is per order, not per item: show what it comes to when roommates share one cart */}
             {!isExpress && deliveryFee > 0 && (

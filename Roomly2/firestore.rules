@@ -894,7 +894,7 @@ service cloud.firestore {
         && !exists(/databases/$(database)/documents/hubBans/$(request.resource.data.phone))
         && request.resource.data.paymentStatus == 'unpaid'
         && request.resource.data.deliveryFee in [300, 390, 400, 500, 800, 1000, 1200, 1500]
-        && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0)
+        && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0) - request.resource.data.get('deliveryDiscount', 0)
         // A Games credit: Outside Food and Canteen Items only, a fixed amount off the items, one credit per order
         && ((request.resource.data.get('creditId', '') == '' && request.resource.data.get('creditApplied', 0) == 0)
             || (request.resource.data.get('creditId', '') != ''
@@ -907,6 +907,16 @@ service cloud.firestore {
                      && request.resource.data.creditApplied == getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.value)
                     || (getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.value > request.resource.data.subtotal
                         && request.resource.data.creditApplied == request.resource.data.subtotal))))
+        // First order free delivery: the standard ₦500 only, never express, once per phone number.
+        // The phones counter doc (id = hash of the phone, sent as pk) must be new or unused, and this same save marks it used by this order.
+        && (request.resource.data.get('deliveryDiscount', 0) == 0
+            || (request.resource.data.deliveryDiscount == 500
+                && request.resource.data.get('express', null) == null
+                && request.resource.data.get('pk', '') != ''
+                && (!exists(/databases/$(database)/documents/phones/$(request.resource.data.pk))
+                    || (get(/databases/$(database)/documents/phones/$(request.resource.data.pk)).data.get('deliveredCount', 0) == 0
+                        && get(/databases/$(database)/documents/phones/$(request.resource.data.pk)).data.get('freeDeliveryOrderId', '') == ''))
+                && getAfter(/databases/$(database)/documents/phones/$(request.resource.data.pk)).data.get('freeDeliveryOrderId', '') == orderId))
         && request.resource.data.items.size() <= 60
         // Express (₦1,200, inside only) starts as a request waiting for a runner, with no account attached yet
         && (request.resource.data.get('express', null) == null

@@ -100,6 +100,9 @@ export interface OrderRecord {
   customRequest?: string;
   subtotal: number;
   deliveryFee: number;
+  /** First-order free delivery: what was taken off the delivery fee (₦500) */
+  deliveryDiscount?: number;
+  freeDelivery?: boolean;
   totalAmount: number;
   estimatedDeliveryTime?: string;
   

@@ -192,7 +192,10 @@ const OrderRow: React.FC<{ o: OrderRecord; showSection?: boolean }> = ({ o, show
           })}
           <div className="flex justify-between text-[11px] text-slate-500">
             <span>Delivery</span>
-            <span>{naira(o.deliveryFee)}</span>
+            <span>
+              {naira(o.deliveryFee)}
+              {(o as any).deliveryDiscount > 0 && <span className="ml-1 font-bold text-emerald-600">free first delivery, -{naira((o as any).deliveryDiscount)}</span>}
+            </span>
           </div>
           {o.outOfStock && <p className="text-[11px] text-slate-500">{outOfStockSummary(o as any)}</p>}
           {o.gatePickup && (

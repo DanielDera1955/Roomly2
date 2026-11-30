@@ -320,7 +320,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({ onBack }) => {
     .filter((o) => stageOf(o) === filter)
     .sort((a, b) => (filter === 'completed' ? 0 : String(a.deliveryDate || '').localeCompare(String(b.deliveryDate || ''))));
   const confirmPaid = async (o: OrderRecord) => {
-    const msg = `Confirm that ₦${(o.totalAmount || 0).toLocaleString()} from ${o.name} reached your account?\n\nItems ₦${(o.subtotal || 0).toLocaleString()} + delivery ₦${(o.deliveryFee || 0).toLocaleString()}.\n\n${isAdmin ? 'The student will see "Confirmed & Packaging".' : 'Roomly then confirms it for the student.'}`;
+    const msg = `Confirm that ₦${(o.totalAmount || 0).toLocaleString()} from ${o.name} reached your account?\n\nItems ₦${(o.subtotal || 0).toLocaleString()} + delivery ₦${(o.deliveryFee || 0).toLocaleString()}${(o as any).deliveryDiscount ? ` - free first delivery ₦${Number((o as any).deliveryDiscount).toLocaleString()}` : ''}.\n\n${isAdmin ? 'The student will see "Confirmed & Packaging".' : 'Roomly then confirms it for the student.'}`;
     if (!window.confirm(msg)) return;
     setBusy(o.id);
     const res = await operatorConfirmPayment(o.id);
@@ -649,7 +649,7 @@ export const OperatorPortal: React.FC<OperatorPortalProps> = ({ onBack }) => {
                     {/* The money on this order: what the customer paid, what you keep, what you owe Roomly */}
                     <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5">
                       <div className="flex justify-between">
-                        <span className="text-slate-500">Customer paid (items ₦{total.toLocaleString()} + delivery ₦{(o.deliveryFee || 0).toLocaleString()})</span>
+                        <span className="text-slate-500">Customer paid (items ₦{total.toLocaleString()} + delivery ₦{(o.deliveryFee || 0).toLocaleString()}{(o as any).deliveryDiscount ? ` - free first delivery ₦${Number((o as any).deliveryDiscount).toLocaleString()}` : ''})</span>
                         <span className="font-bold">₦{(o.totalAmount || 0).toLocaleString()}</span>
                       </div>
                       {maths[o.id] && isRoomlyOrder(o) ? (

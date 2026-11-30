@@ -8,6 +8,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { subscribeSeasons, currentSeason, subscribeRewardWeeks, subscribeGamesConfig } from './season';
 import { getMyCredits, type Credit } from './credits';
+import { getFreeDeliveryState } from './api.js';
+import { FREE_FIRST_DELIVERY_ON } from './config';
 import { weekPhase, creditState } from './boardCore.js';
 import { gameLabel } from './hub.js';
 
@@ -49,6 +51,7 @@ export function useNotices(phone: string, enabled: boolean) {
   const [weeks, setWeeks] = useState<any[]>([]);
   const [config, setConfig] = useState<any>({});
   const [credits, setCredits] = useState<Credit[]>([]);
+  const [freeFirst, setFreeFirst] = useState(false);
   const [nowMs, setNowMs] = useState(Date.now());
   const [seen, setSeen] = useState<Record<string, number>>(readSeen());
   const [hiddenPersonal, setHiddenPersonal] = useState<Set<string>>(() => new Set(Object.keys(readSeen()).filter((k) => k.startsWith('credit-'))));
@@ -79,6 +82,17 @@ export function useNotices(phone: string, enabled: boolean) {
     return () => {
       live = false;
       window.clearInterval(id);
+    };
+  }, [enabled, phone]);
+  useEffect(() => {
+    if (!enabled || !phone || !FREE_FIRST_DELIVERY_ON) {
+      setFreeFirst(false);
+      return;
+    }
+    let live = true;
+    getFreeDeliveryState(phone).then((s: any) => live && setFreeFirst(Boolean(s && s.eligible))).catch(() => {});
+    return () => {
+      live = false;
     };
   }, [enabled, phone]);
   useEffect(() => {
@@ -131,6 +145,18 @@ export function useNotices(phone: string, enabled: boolean) {
         });
       }
     });
+    // Free first delivery: stays until it is used (applied automatically at checkout)
+    if (freeFirst) {
+      out.push({
+        id: 'free-first-delivery',
+        key: 'free-first-delivery',
+        personal: false,
+        title: 'Your first delivery is free',
+        text: 'Your first order has free delivery (₦500 off). It is applied automatically at checkout. A late-order fee is still paid.',
+        atMs: 1,
+        endMs: nowMs + 3650 * 86400000,
+      });
+    }
     // one per key, newest wins
     const best = new Map<string, Notice>();
     out.forEach((x) => {
@@ -138,7 +164,7 @@ export function useNotices(phone: string, enabled: boolean) {
       if (!cur || x.atMs > cur.atMs) best.set(x.key, x);
     });
     return [...best.values()].sort((a, b) => b.atMs - a.atMs);
-  }, [config, weeks, credits, nowMs]);
+  }, [config, weeks, credits, freeFirst, nowMs]);
 
   // A personal notice read on an earlier visit is gone; time-bound ones stay until they end
   const visible = all.filter((x) => !(x.personal && hiddenPersonal.has(x.id)));

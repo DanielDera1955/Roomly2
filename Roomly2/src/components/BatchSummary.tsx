@@ -90,7 +90,7 @@ export const BatchSummary: React.FC<{ orders: OrderRecord[] }> = ({ orders }) =>
         const items = g.orders.reduce((s, o) => s + (costs[o.id]?.items || 0), 0);
         const estimated = g.orders.some((o) => !costs[o.id] || costs[o.id].estimated);
         const paid = g.orders.reduce((s, o) => s + (o.totalAmount || 0), 0);
-        const delivery = g.orders.reduce((s, o) => s + (o.deliveryFee || 0), 0);
+        const delivery = g.orders.reduce((s, o) => s + Math.max(0, (o.deliveryFee || 0) - ((o as any).deliveryDiscount || 0)), 0);
         const profit = paid - items - transport;
         const dayLabel = new Date(g.day + 'T00:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
 
