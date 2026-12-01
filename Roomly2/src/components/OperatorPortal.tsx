@@ -816,9 +816,9 @@ const PackagePhoto: React.FC<{ o: OrderRecord; canEdit: boolean }> = ({ o, canEd
         </label>
       )}
       {canEdit && !url && <p className="text-[11px] text-slate-500 text-center">The student sees this photo, so they know exactly what to collect at the gate.</p>}
-      {canEdit && !url && (
+      {canEdit && (
         <div className="space-y-1">
-          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 text-center">No photo? Tell the student how it is marked</p>
+          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-300 text-center">{url ? 'Also tell the student how it is marked' : 'No photo? Tell the student how it is marked'}</p>
           <div className="grid grid-cols-2 gap-1.5">
             {([['phone', 'Packed with phone number'], ['name', 'Packed with name']] as const).map(([k, label]) => (
               <button

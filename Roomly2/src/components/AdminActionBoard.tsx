@@ -363,10 +363,8 @@ export const AdminActionBoard: React.FC = () => {
   heldOps.forEach((o) =>
     items.push({
       id: `vendor-held-${o.id}`,
-      level: 'amber',
-      title: `${o.name || 'A vendor'} is ${o.adminOff ? 'switched OFF' : 'paused (Accepting orders: No)'} by you`,
-      detail: 'Students cannot order from them. This stays exactly as you set it until you switch it back.',
-      todo: 'In Orders & Dispatch, open Food (or Outside Store) and switch them back on when they can take orders again.',
+      level: 'green',
+      title: `${o.name || 'A vendor'} is ${o.adminOff ? 'switched OFF' : 'paused (Accepting orders: No)'} (you set this). Stays that way until you switch it back on.`,
     })
   );
   // A dinner vendor's late orders turned off is your choice (dinner takes late orders by default; lunch has them off by default)
@@ -374,9 +372,8 @@ export const AdminActionBoard: React.FC = () => {
   lateHeld.forEach((o) =>
     items.push({
       id: `vendor-late-${o.id}`,
-      level: 'grey',
-      title: `${o.name || 'A vendor'}: late dinner orders are OFF`,
-      detail: 'Their dinner batch ends at 6:00pm. This stays off until you set Late orders back to Yes.',
+      level: 'green',
+      title: `${o.name || 'A vendor'}: late dinner orders are OFF (you set this). Their dinner batch ends at 6:00pm.`,
     })
   );
   if (!heldOps.length && !lateHeld.length) items.push({ id: 'vendor-sw-ok', level: 'green', title: 'Vendor switches: every vendor is on and taking orders' });
