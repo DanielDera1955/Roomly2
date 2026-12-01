@@ -1118,7 +1118,19 @@ const LEADERS_KEY = 'roomly_league_leaders';
 // home visit was costing hundreds of database reads a visit (the free daily limit ran out).
 const LEADERS_TTL_MS = 30 * 60000; // a table with a crown holder
 const LEADERS_EMPTY_TTL_MS = 10 * 60000; // nobody has a crown yet, or no season is running
+const LEADERS_SERVER_MAX_AGE_MS = 6 * 60 * 60000; // the server rebuilds it when something changes and at least every 3 hours
 let leadersInflight = null;
+
+function saveLeadersCache(leaders) {
+  const payload = JSON.stringify({ at: Date.now(), leaders });
+  try {
+    localStorage.setItem(LEADERS_KEY, payload);
+  } catch {
+    try {
+      sessionStorage.setItem(LEADERS_KEY, payload);
+    } catch {}
+  }
+}
 const once = (subscribe) =>
   new Promise((resolve) => {
     let unsub = () => {};
@@ -1153,6 +1165,18 @@ async function loadLeaders() {
   } catch {}
   await hubUid();
   const now = Date.now();
+  // First choice: the one small document the server keeps up to date (1 read, instead of every gamer and match)
+  try {
+    const sd = await getDoc(doc(hubDb, 'settings', 'leaders'));
+    const d = sd.exists() ? sd.data() : null;
+    if (d && d.leaders && now - Number(d.computedAtMs || 0) < LEADERS_SERVER_MAX_AGE_MS && (!d.seasonEndMs || now < Number(d.seasonEndMs))) {
+      const fromServer = {};
+      GAMES.forEach((g) => (fromServer[g.id] = d.leaders[g.id] || null));
+      saveLeadersCache(fromServer);
+      return fromServer;
+    }
+  } catch {}
+  // Otherwise (no server copy yet, or it is old) work it out here, as before
   const leaders = {};
   GAMES.forEach((g) => (leaders[g.id] = null));
   try {
@@ -1181,14 +1205,7 @@ async function loadLeaders() {
     throw e;
   }
   // Remember the answer: 30 minutes when it names a crown holder, 10 when it is empty (so a slow first read is tried again soon)
-  const payload = JSON.stringify({ at: now, leaders });
-  try {
-    localStorage.setItem(LEADERS_KEY, payload);
-  } catch {
-    try {
-      sessionStorage.setItem(LEADERS_KEY, payload);
-    } catch {}
-  }
+  saveLeadersCache(leaders);
   return leaders;
 }
 

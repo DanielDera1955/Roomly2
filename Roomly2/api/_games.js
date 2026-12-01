@@ -67,6 +67,66 @@ export async function gamesNeedWork(db, now) {
 }
 
 /**
+ * The league leaders for the Home tile, kept in ONE small document (settings/leaders). A student's home page then reads
+ * that one document instead of every gamer and match. A cheap signature (five counts) says whether anything changed;
+ * the table is rebuilt only when it did, and at least every 3 hours. Returns 'unchanged' or 'updated'.
+ */
+export async function refreshLeaders(db, now = Date.now()) {
+  const seasons = rows(await db.collection('seasons').get())
+    .filter((s) => Number(s.startMs) <= now && now < Number(s.endMs))
+    .sort((a, b) => Number(b.startMs) - Number(a.startMs));
+  const season = seasons[0] || null;
+  const cur = ((await db.doc('settings/leaders').get()).data()) || {};
+  let sig = 'none';
+  if (season) {
+    const count = async (col, status) => {
+      let q = db.collection(col).where('seasonId', '==', season.id);
+      if (status) q = q.where('status', '==', status);
+      return (await q.count().get()).data().count;
+    };
+    const [pending, confirmed, disputed, joins, adjusts] = await Promise.all([
+      count('matches', 'pending'),
+      count('matches', 'confirmed'),
+      count('matches', 'disputed'),
+      count('seasonJoins'),
+      count('pointAdjust'),
+    ]);
+    sig = `${season.id}:${pending}-${confirmed}-${disputed}-${joins}-${adjusts}`;
+  }
+  if (cur.sig === sig && now - Number(cur.computedAtMs || 0) < 3 * HOUR) return 'unchanged';
+
+  const leaders = {};
+  GAME_IDS.forEach((g) => (leaders[g] = null));
+  if (season) {
+    try {
+      setSpecialEvents(rows(await db.collection('specialEvents').get()));
+    } catch (e) {}
+    const [gamersSnap, matchesSnap, joinsSnap, adjSnap] = await Promise.all([
+      db.collection('gamers').get(),
+      db.collection('matches').where('seasonId', '==', season.id).get(),
+      db.collection('seasonJoins').where('seasonId', '==', season.id).get(),
+      db.collection('pointAdjust').where('seasonId', '==', season.id).get(),
+    ]);
+    const gamers = rows(gamersSnap).filter((g) => g.ownerUid);
+    const matches = rows(matchesSnap).filter((m) => m.v === 2);
+    const joined = new Set(rows(joinsSnap).map((j) => j.gid));
+    const adjusts = rows(adjSnap);
+    GAME_IDS.forEach((game) => {
+      const top = computeRows(game, gamers, matches, { seasonId: season.id, joined, adjusts }).find((r) => r.crown);
+      leaders[game] = top ? { name: top.name, pts: top.pts } : null;
+    });
+  }
+  await db.doc('settings/leaders').set({
+    seasonId: season ? season.id : '',
+    seasonEndMs: season ? Number(season.endMs) : 0,
+    sig,
+    leaders,
+    computedAtMs: now,
+  });
+  return 'updated';
+}
+
+/**
  * Credits that are still held: if a match of the winner was reported after the credit was issued, hold it for 24 hours
  * from now (once). Costs one small read per held credit's week, and nothing when no credit is held.
  */
@@ -90,6 +150,11 @@ export async function recheckHeldCredits(db, now, out) {
 /** The 10-minute entry point: cheap check first, then the full run only when needed */
 export async function gamesTick(db, now = Date.now()) {
   const out = { ran: false, issued: [], scheduled: [], champions: [], held: [], errors: [] };
+  try {
+    out.leaders = await refreshLeaders(db, now);
+  } catch (e) {
+    out.errors.push(`leaders: ${e.message}`);
+  }
   try {
     await recheckHeldCredits(db, now, out);
   } catch (e) {

@@ -49,7 +49,7 @@ export default async function handler(req, res) {
     // Games: reward weeks start at the next 12:00AM after a game fills, and credits are issued when a week closes
     try {
       const g = await gamesTick(db);
-      out.games = g.ran ? { ran: true, why: g.why, issued: g.issued, scheduled: g.scheduled, held: g.held, errors: g.errors } : { ran: false, held: g.held, errors: g.errors };
+      out.games = g.ran ? { ran: true, why: g.why, issued: g.issued, scheduled: g.scheduled, held: g.held, errors: g.errors, leaders: g.leaders } : { ran: false, held: g.held, errors: g.errors, leaders: g.leaders };
     } catch (e) {
       out.errors.push(`games: ${String((e && e.message) || e)}`);
     }
