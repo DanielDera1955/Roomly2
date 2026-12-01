@@ -1114,6 +1114,11 @@ export function computeBoard(game, gamers, matches, tournaments, nowMs = Date.no
 /* ------------------------------------------------------------------ */
 
 const LEADERS_KEY = 'roomly_league_leaders';
+// The table is the same for everyone, so it is kept on the phone for a while. Reading every gamer and match on each
+// home visit was costing hundreds of database reads a visit (the free daily limit ran out).
+const LEADERS_TTL_MS = 30 * 60000; // a table with a crown holder
+const LEADERS_EMPTY_TTL_MS = 10 * 60000; // nobody has a crown yet, or no season is running
+let leadersInflight = null;
 const once = (subscribe) =>
   new Promise((resolve) => {
     let unsub = () => {};
@@ -1127,12 +1132,23 @@ const once = (subscribe) =>
   });
 
 /** { efootball: { name, pts } | null, ... } for every game. Throws when the read fails, so a failure is never shown as an empty table */
-export async function fetchLeaders() {
+export function fetchLeaders() {
+  // Two cards asking at once share one read
+  if (!leadersInflight) {
+    leadersInflight = loadLeaders().finally(() => {
+      leadersInflight = null;
+    });
+  }
+  return leadersInflight;
+}
+
+async function loadLeaders() {
   try {
-    const raw = sessionStorage.getItem(LEADERS_KEY);
+    const raw = localStorage.getItem(LEADERS_KEY) || sessionStorage.getItem(LEADERS_KEY);
     if (raw) {
       const v = JSON.parse(raw);
-      if (v && Date.now() - v.at < 60000) return v.leaders;
+      const ttl = v && v.leaders && Object.values(v.leaders).some(Boolean) ? LEADERS_TTL_MS : LEADERS_EMPTY_TTL_MS;
+      if (v && Date.now() - v.at < ttl) return v.leaders;
     }
   } catch {}
   await hubUid();
@@ -1164,10 +1180,13 @@ export async function fetchLeaders() {
     // A failed read is never remembered and never passed off as "no crown yet": the caller retries
     throw e;
   }
-  // Remember the answer only when it names at least one crown holder, so an empty or half-loaded read is tried again next time
-  if (Object.values(leaders).some(Boolean)) {
+  // Remember the answer: 30 minutes when it names a crown holder, 10 when it is empty (so a slow first read is tried again soon)
+  const payload = JSON.stringify({ at: now, leaders });
+  try {
+    localStorage.setItem(LEADERS_KEY, payload);
+  } catch {
     try {
-      sessionStorage.setItem(LEADERS_KEY, JSON.stringify({ at: now, leaders }));
+      sessionStorage.setItem(LEADERS_KEY, payload);
     } catch {}
   }
   return leaders;
