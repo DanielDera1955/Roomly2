@@ -425,7 +425,7 @@ export function formatRemaining(ms: number): string {
 /**
  * Outside orders reach the school gate.
  * Store items: one delivery a day, order before 5:00pm, at the gate before 7:00pm.
- * Cooked food: a lunch batch (day vendor, Tuesday to Sunday: order before 12:30pm, at the gate before 1:30pm)
+ * Cooked food: a lunch batch (day vendor, Tuesday to Sunday: order before 11:30am, 12:30pm on Sunday, at the gate before 1:30pm)
  * and a dinner batch (evening vendor: order before 6:00pm, at the gate before 7:00pm).
  * After the cut-off, or when the operator has switched the day off, the order is for their next day that is on.
  * Operators switch whole days on or off: today, tomorrow and the day after. Every day starts on.
@@ -441,8 +441,14 @@ export const OUTSIDE_STORE_GRACE_END_MIN = T(18);
 export const OUTSIDE_STORE_LAST_ORDERS_MIN = T(16, 50);
 /** Outside cooked food, dinner batch: same-day orders close at 6:00pm */
 export const OUTSIDE_FOOD_ORDER_BY_MIN = T(18);
-/** Outside cooked food, lunch batch (day vendor): orders close at 12:30pm */
-export const DAY_FOOD_ORDER_BY_MIN = T(12, 30);
+/** Outside cooked food, lunch batch (day vendor): orders close at 11:30am (the day vendor is not reliable later than that) */
+export const DAY_FOOD_ORDER_BY_MIN = T(11, 30);
+/** Sunday lunch keeps the later cut-off: students order after mass */
+export const DAY_FOOD_SUNDAY_ORDER_BY_MIN = T(12, 30);
+/** The lunch order-by time for a weekday (0 = Sunday) */
+export const dayFoodOrderByMin = (weekday?: number): number => (weekday === 0 ? DAY_FOOD_SUNDAY_ORDER_BY_MIN : DAY_FOOD_ORDER_BY_MIN);
+/** Lunch arrival range starts here: "at the gate from 12:30pm, no later than 1:30pm" */
+export const LUNCH_GATE_FROM_MIN = T(12, 30);
 /** Promised gate arrival: before 7:00pm for store and dinner, before 1:30pm for lunch */
 export const OUTSIDE_ARRIVE_BY_MIN = T(19);
 export const DAY_FOOD_ARRIVE_BY_MIN = T(13, 30);
@@ -452,7 +458,7 @@ export const DAY_FOOD_OFF_DAYS = [1];
 export const EVENING_FOOD_OFF_DAYS = [0];
 /**
  * Late food orders: after a food batch's normal cut-off, students can still order for a late run
- * at a higher delivery fee. Late lunch: 12:30 to 2:30pm, at the gate before 3:30pm.
+ * at a higher delivery fee. Late lunch: from the lunch cut-off to 2:30pm, at the gate before 3:30pm.
  * Late dinner: 6:00 to 7:00pm, at the gate before 8:00pm. After that the next batch's menu shows.
  */
 export const DAY_FOOD_LATE_ORDER_BY_MIN = T(14, 30);
@@ -492,7 +498,7 @@ export const weekdayName = (d: number) => WEEKDAYS[d] || '';
 export const openDateText = (ms: number) =>
   new Date(ms).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 export const OUTSIDE_BANNER = 'Order before 5:00pm to get it at the school gate before 7:00pm.';
-export const OUTSIDE_FOOD_BANNER = 'Lunch: order before 12:30pm. Dinner: order before 6:00pm. Late orders until 2:30pm and 7:00pm.';
+export const OUTSIDE_FOOD_BANNER = 'Lunch: order before 11:30am (12:30pm on Sunday). Dinner: order before 6:00pm. Late orders until 2:30pm and 7:00pm.';
 /** The order-before banner for the store or food side */
 export const outsideBannerFor = (kind: string) => (kind === 'food' ? OUTSIDE_FOOD_BANNER : OUTSIDE_BANNER);
 /** Outside store items: one delivery a day */
@@ -515,9 +521,15 @@ export const OUTSIDE_FOOD_DAY_BATCH: BatchSlotDef = {
   endMin: DAY_FOOD_ARRIVE_BY_MIN,
   orderByMin: DAY_FOOD_ORDER_BY_MIN,
 };
+/** Sunday lunch batch: same delivery, later cut-off */
+export const OUTSIDE_FOOD_DAY_BATCH_SUNDAY: BatchSlotDef = {
+  ...OUTSIDE_FOOD_DAY_BATCH,
+  startMin: DAY_FOOD_SUNDAY_ORDER_BY_MIN,
+  orderByMin: DAY_FOOD_SUNDAY_ORDER_BY_MIN,
+};
 /** The food batches on one weekday, earliest first */
 export const foodBatchesFor = (weekday: number): BatchSlotDef[] => [
-  ...(DAY_FOOD_OFF_DAYS.includes(weekday) ? [] : [OUTSIDE_FOOD_DAY_BATCH]),
+  ...(DAY_FOOD_OFF_DAYS.includes(weekday) ? [] : [weekday === 0 ? OUTSIDE_FOOD_DAY_BATCH_SUNDAY : OUTSIDE_FOOD_DAY_BATCH]),
   ...(EVENING_FOOD_OFF_DAYS.includes(weekday) ? [] : [OUTSIDE_FOOD_BATCH]),
 ];
 /**
@@ -1606,14 +1618,14 @@ const MON_FRI = [1, 2, 3, 4, 5];
 export const CARITAS_LINES: CaritasLine[] = [
   // Room delivery runs once a day (8:30pm). Daytime lines point to lunch at the gate (Outside school > Cooked Food).
   { days: [5], from: T(5), to: T(9), text: "Good morning. Even the CSO knows you don't like Ayi. Lunch can be at the gate before 1:30pm." },
-  { days: [2, 3, 4], from: T(5), to: T(12, 30), text: 'Thinking of lunch already? Order cooked food before 12:30pm and pick it up at the gate before 1:30pm.' },
+  { days: [2, 3, 4], from: T(5), to: T(11, 30), text: 'Thinking of lunch already? Order cooked food before 11:30am and pick it up at the gate before 1:30pm.' },
   { days: [1], from: T(5), to: T(18), text: 'Dinner from Oye: order before 6pm and pick it up at the gate before 7pm.' },
-  { days: [2, 3, 4, 5], from: T(12, 30), to: T(18), text: 'Ball first, food after. Order dinner before 6pm and grab it at the gate on your way in.' },
+  { days: [2, 3, 4, 5], from: T(11, 30), to: T(18), text: 'Ball first, food after. Order dinner before 6pm and grab it at the gate on your way in.' },
   { days: [3], from: T(18), to: T(20, 50), text: 'Adoration tonight. Order before {cutoff} and it reaches your room before {delivery end}.' },
   { days: [5], from: T(17), to: T(20, 50), text: 'Washing and cleanup tomorrow. Get your detergent tonight, in your room before {delivery end}.' },
   { days: MON_FRI, from: T(18), to: T(20, 50), text: 'Field done, bath done. Order before {cutoff} and eat in your room before {delivery end}.' },
-  { days: [6], from: T(7), to: T(12, 30), text: 'Cleanup done soon. Order lunch before 12:30pm, at the gate before 1:30pm.' },
-  { days: [6], from: T(12, 30), to: T(20, 50), text: "Free Saturday. Tonight's room delivery: order before {cutoff}." },
+  { days: [6], from: T(7), to: T(11, 30), text: 'Cleanup done soon. Order lunch before 11:30am, at the gate before 1:30pm.' },
+  { days: [6], from: T(11, 30), to: T(20, 50), text: "Free Saturday. Tonight's room delivery: order before {cutoff}." },
   { days: [0], from: T(5), to: T(12, 30), text: 'After mass, lunch is sorted. Order before 12:30pm and pick it up at the gate before 1:30pm.' },
   { days: [0], from: T(12, 30), to: T(20, 50), text: "Quiet Sunday. Tonight's room delivery: order before {cutoff}." },
   { days: [0, 1, 2, 3, 4, 5, 6], from: T(22), to: T(1), text: "You're supposed to be reading, not scrolling socials or playing games. Your next delivery is {next delivery}." },
@@ -1696,10 +1708,10 @@ export function arrivalDeadlineMs(o: any): number | null {
   return endMin === null ? null : day.getTime() + endMin * 60000;
 }
 /** When an order's batch stops taking orders (minutes after midnight): all its payments are confirmed by then */
-export function orderCloseMinFor(cart?: string, batchId?: string, lateFood: boolean = false): number {
+export function orderCloseMinFor(cart?: string, batchId?: string, lateFood: boolean = false, weekday?: number): number {
   if (cart === 'store') return OUTSIDE_ORDER_BY_MIN;
   if (cart === 'food' && lateFood) return foodLateOrderByMin(batchId);
-  if (cart === 'food') return batchId === 'midday' ? DAY_FOOD_ORDER_BY_MIN : OUTSIDE_FOOD_ORDER_BY_MIN;
+  if (cart === 'food') return batchId === 'midday' ? dayFoodOrderByMin(weekday) : OUTSIDE_FOOD_ORDER_BY_MIN;
   return INSIDE_ORDER_BY_MIN;
 }
 /** "3:00pm", "3:00pm tomorrow" or "3:00pm on Friday", relative to now */

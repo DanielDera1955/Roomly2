@@ -252,7 +252,7 @@ const OutsideDaySwitches: React.FC<{ side: 'store' | 'food' }> = ({ side }) => {
   const days = Array.from({ length: OUTSIDE_DAYS_AHEAD }, (_, d) =>
     slotsForDay(side, now, d).find((x) => side !== 'food' || x.id === myBatch)
   ).filter(Boolean) as BatchOption[];
-  const cutText = side === 'store' ? '5:00pm' : myBatch === 'midday' ? '12:30pm' : '6:00pm';
+  const cutText = side === 'store' ? '5:00pm' : myBatch === 'midday' ? '11:30am (12:30pm on Sundays)' : '6:00pm';
   const gateText = myBatch === 'midday' ? '1:30pm' : '7:00pm';
   const todayClosed = days[0] ? now.getTime() >= batchCloseDate(days[0], side).getTime() : false;
   const hidden = getMyHiddenReason(now);
@@ -665,7 +665,7 @@ export const OperatorOverridePanel: React.FC<{ kind?: 'store' | 'food' }> = ({ k
                   )}
                   {isFood && !lateOn && (
                     <span className="mt-1 block text-[10px] font-bold text-amber-700 dark:text-amber-300 leading-snug">
-                      Late orders: OFF until you switch them to Yes. Orders end at {lunch ? '12:30pm' : '6:00pm'}, then students see the next batch.
+                      Late orders: OFF until you switch them to Yes. Orders end at {lunch ? '11:30am (12:30pm on Sundays)' : '6:00pm'}, then students see the next batch.
                     </span>
                   )}
                   {isFood && lateOn && (

@@ -9,6 +9,7 @@ import {
   moveOrderToNextDay,
   addPackagePhoto,
   setPackMark,
+  shortenGateCountdown,
   contactPhoneFor,
   isRoomlyOrder,
   roomlyPayoutOf,
@@ -16,7 +17,7 @@ import {
   recordRefund,
   vendorBreakdownOf,
 } from '../api.js';
-import { OrderRecord, locationText } from '../types';
+import { OrderRecord, gateEndMsOf } from '../types';
 
 const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
 const btn = 'px-3 py-2 rounded-xl text-xs font-bold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed';
@@ -219,6 +220,8 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
   if (o.paymentStatus !== 'payment_confirmed') return null;
 
   const done = o.status === 'Delivered';
+  // Minutes left on the student's gate countdown (outside orders only)
+  const gateLeftMin = outside && done ? Math.ceil((gateEndMsOf(o) - Date.now()) / 60000) : 0;
   const header = <RoomlyPayoutLine order={o} who="admin" />;
 
   if (!outside) {
@@ -274,32 +277,38 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
 
   // Outside: the admin relays the order to the store and runs it to the gate
   const storePhone = contactPhoneFor(o);
-  const lineText = (l: any, n: number) => {
+  // Vendor message: plain names and quantities only; the one price shown is the total
+  const lineText = (l: any) => {
     const head = l.isFood
-      ? `${n}) ${l.plates > 0 ? `${l.name} x ${l.plates} ${l.plates === 1 ? 'plate' : 'plates'}` : `${l.name}, extras only`}`
-      : `${n}) ${l.name} x ${l.quantity}${l.unitCost ? `: ${naira(l.unitCost * l.quantity)}` : ''}`;
+      ? l.plates > 0
+        ? `${l.name} x ${l.plates} ${l.plates === 1 ? 'plate' : 'plates'}`
+        : `${l.name}, extras only`
+      : `${l.name} x ${l.quantity}`;
     const rows = [head];
-    if (l.isFood && l.plates > 0) rows.push(`   - Plates: ${l.plateCost ? `${naira(l.plateCost)} x ${l.plates} = ${naira(l.plateCost * l.plates)}` : l.plates}`);
     l.options.forEach((e: any) => {
       const q = e.quantity * (l.quantity || 1);
-      rows.push(`   - ${e.name}${q > 1 ? ` x ${q}` : ''}${typeof e.cost === 'number' && e.cost > 0 ? `: ${naira(e.cost)}${q > 1 ? ` x ${q} = ${naira(e.cost * q)}` : ''}` : ''}`);
+      rows.push(`  ${e.name}${q > 1 ? ` x ${q}` : ''}`);
     });
-    if (l.note) rows.push(`   - Note: ${l.note}`);
+    if (l.note) rows.push(`  Note: ${l.note}`);
     return rows.join('\n');
   };
   const when = (o as any).deliveryDate
     ? `${new Date((o as any).deliveryDate + 'T00:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}, ${o.deliveryTime || ''}`
     : o.deliveryTime || '';
   const msg = [
-    `New Roomly order: ${o.id}`,
+    'Roomly Order',
     when ? `For: ${when}` : '',
+    `Name: ${o.name}`,
+    `Phone: ${o.phone}`,
+    '(Please write this name and number on the package)',
     '',
-    ...(vb ? vb.lines.map((l: any, k: number) => lineText(l, k + 1)) : (o.items || []).map((i: any) => `- ${i.quantity}x ${i.name}`)),
+    'Items:',
+    ...(vb ? vb.lines.map((l: any) => lineText(l)) : (o.items || []).map((i: any) => `${i.name} x ${i.quantity}`)),
     o.outOfStock ? outOfStockSummary(o) : '',
     '',
-    vb && vb.items > 0 ? `Items total: ${naira(vb.items)}${vb.estimated ? ' (estimate, please confirm)' : ''}` : '',
-    `Customer: ${o.name}, ${locationText(o)}`,
-    'Please pack it and send me a photo before sending to the gate.',
+    vb && vb.items > 0 ? `Total: ${naira(vb.items)}${vb.estimated ? ' (estimate, please confirm)' : ''}` : '',
+    '',
+    'Send me a photo of the pack before it leaves.',
   ]
     .filter((x, k, a) => x !== '' || (k > 0 && a[k - 1] !== ''))
     .join('\n');
@@ -322,6 +331,31 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
       {done ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <p className="text-[11px] text-slate-500 mr-1">Sent to the gate.</p>
+          {gateLeftMin > 0 && (
+            <>
+              {/* It left early: end the student's countdown the moment it is really at the gate */}
+              <button
+                type="button"
+                disabled={!!busy}
+                className={primary}
+                onClick={() =>
+                  run('gateNow', () => shortenGateCountdown(o.id, 0), 'Is the order at the school gate right now? The student will be told to collect it.')
+                }
+              >
+                {busy === 'gateNow' ? 'Saving...' : 'At the gate now'}
+              </button>
+              {gateLeftMin > 5 && (
+                <button
+                  type="button"
+                  disabled={!!busy}
+                  className={plain}
+                  onClick={() => run('gate5', () => shortenGateCountdown(o.id, 5), 'Shorten the student countdown to 5 minutes from now?')}
+                >
+                  {busy === 'gate5' ? 'Saving...' : '5 min left'}
+                </button>
+              )}
+            </>
+          )}
           <a href={wa} target="_blank" rel="noopener noreferrer" className={plain}>
             Resend to {o.operatorName || 'store'}
           </a>

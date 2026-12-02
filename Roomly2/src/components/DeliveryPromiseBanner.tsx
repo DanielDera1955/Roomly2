@@ -13,6 +13,8 @@ import {
   slotsForDay,
   foodLateOrderByMin,
   lateFoodFee,
+  LUNCH_GATE_FROM_MIN,
+  DAY_FOOD_ORDER_BY_MIN,
 } from '../config';
 
 /**
@@ -139,7 +141,7 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
           return 'NEXT';
         };
         const mainOpen = now.getTime() < o.orderBy.getTime();
-        const main: Row = { name: nameOf(o.id), orderEnd: timeLabelFull(end), from: fromOf(end), arrive: gateOf(o.id), tag: tagFor(o.orderBy, mainOpen) };
+        const main: Row = { name: nameOf(o.id), orderEnd: timeLabelFull(end), from: o.id === 'midday' && end === DAY_FOOD_ORDER_BY_MIN ? timeLabelFull(LUNCH_GATE_FROM_MIN) : fromOf(end), arrive: gateOf(o.id), tag: tagFor(o.orderBy, mainOpen) };
         const late: Row = {
           name: `Late ${nameOf(o.id).toLowerCase()}`,
           orderEnd: timeLabelFull(lateEnd),

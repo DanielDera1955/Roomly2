@@ -24,7 +24,7 @@ import {
   Zap,
   Loader2,
 } from 'lucide-react';
-import { OrderRecord, locationText, shortLocation, roomText, partLabel, expressTiming, orderStageOf } from '../types';
+import { OrderRecord, locationText, shortLocation, roomText, partLabel, expressTiming, orderStageOf, gateEndMsOf } from '../types';
 import {
   STORE_CONFIG,
   OUT_OF_STOCK_LABEL,
@@ -250,12 +250,12 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
   const arrivalMs = currentOrder ? arrivalDeadlineMs(currentOrder) : null;
   // Outside: after "on its way" the total countdown stays up next to the 15-minute gate countdown
   const gateRunningNow =
-    isOutside && currentOrder?.status === 'Delivered' && Boolean(currentOrder?.deliveredAt) && Date.now() - Date.parse(currentOrder?.deliveredAt || '') < GATE_ARRIVAL_MINUTES * 60000;
+    isOutside && currentOrder?.status === 'Delivered' && Boolean(currentOrder?.deliveredAt) && Date.now() < gateEndMsOf(currentOrder);
   const showArrival = arrivalMs !== null && (currentOrder?.status !== 'Delivered' || gateRunningNow);
   const clockRunning = Boolean(
     showArrival ||
     (ex && ex.status !== 'cancelled' && !ex.receivedAt) ||
-      (isOutside && currentOrder?.status === 'Delivered' && currentOrder?.deliveredAt && Date.now() - Date.parse(currentOrder.deliveredAt) < GATE_ARRIVAL_MINUTES * 60000) ||
+      (isOutside && currentOrder?.status === 'Delivered' && currentOrder?.deliveredAt && Date.now() < gateEndMsOf(currentOrder)) ||
       (currentOrder?.status === 'On the way' && (insideArrivalLeftMs(currentOrder, Date.now()) ?? 0) > 0)
   );
   useEffect(() => {
@@ -312,13 +312,13 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
   // Outside: after "Order delivered", a 15-minute countdown to the gate
   const gateLeftMs =
     isOutside && currentOrder?.status === 'Delivered' && currentOrder?.deliveredAt
-      ? GATE_ARRIVAL_MINUTES * 60000 - (nowMs - Date.parse(currentOrder.deliveredAt))
+      ? gateEndMsOf(currentOrder) - nowMs
       : null;
   // Total time from the student's payment to arrival (at the gate, or the room), e.g. "2h 30m 23s"
   const paidAtMs = currentOrder ? Date.parse((currentOrder as any).paymentSentAt || currentOrder.createdAt || '') : NaN;
   const arrivedAtMs = (() => {
     if (!currentOrder) return NaN;
-    if (isOutside) return currentOrder.deliveredAt ? Date.parse(currentOrder.deliveredAt) + GATE_ARRIVAL_MINUTES * 60000 : NaN;
+    if (isOutside) return currentOrder.deliveredAt ? gateEndMsOf(currentOrder) : NaN;
     if (currentOrder.status === 'Delivered' && currentOrder.deliveredAt) return Date.parse(currentOrder.deliveredAt);
     if (insideTimeUp && insideLeftMs !== null) return nowMs + insideLeftMs;
     return NaN;
@@ -606,7 +606,7 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
                     // Checking by hand: say when every payment for this batch is confirmed, and when the order arrives
                     const day = new Date(String(currentOrder.deliveryDate || '') + 'T00:00:00');
                     const lateFood = currentOrder.cart === 'food' && Boolean(currentOrder.lateFood);
-                    const closeMin = orderCloseMinFor(currentOrder.cart, currentOrder.deliveryBatch, lateFood);
+                    const closeMin = orderCloseMinFor(currentOrder.cart, currentOrder.deliveryBatch, lateFood, Number.isFinite(day.getTime()) ? day.getDay() : undefined);
                     const confirmBy = Number.isFinite(day.getTime()) ? arrivalText(day.getTime() + closeMin * 60000) : '';
                     const batchName =
                       currentOrder.cart === 'food'

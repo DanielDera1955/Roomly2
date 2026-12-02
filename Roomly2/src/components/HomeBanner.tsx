@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { OrderRecord, orderStageOf, isActiveOrder, GATE_COUNTDOWN_MS } from '../types';
+import { OrderRecord, orderStageOf, isActiveOrder, gateEndMsOf } from '../types';
 import { Announcement, arrivalDeadlineMs, arrivalText, countdownText } from '../config';
 import { paymentState } from '../api.js';
 import { CreditsPill } from './CreditsPill';
@@ -177,7 +177,7 @@ export const HomeBanner: React.FC<HomeBannerProps> = ({
   const STEPS = trackOrder ? stepsFor(trackOrder) : [];
   const gateLeft =
     trackOrder && isOutsideOrder(trackOrder) && stage === 'onway' && trackOrder.deliveredAt
-      ? GATE_COUNTDOWN_MS - (nowMs - Date.parse(trackOrder.deliveredAt))
+      ? gateEndMsOf(trackOrder) - nowMs
       : null;
   const headline = !trackOrder
     ? ''

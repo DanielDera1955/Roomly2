@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { outOfStockSummary, arrivalDeadlineMs, GATE_ARRIVAL_MINUTES } from '../config';
+import { outOfStockSummary, arrivalDeadlineMs } from '../config';
 import { ChevronDown, Trash2 } from 'lucide-react';
 import {
   subscribeOrders,
@@ -21,7 +21,7 @@ import {
   waNumber,
   getCustomerSeenMs,
 } from '../api.js';
-import { OrderRecord, locationText } from '../types';
+import { OrderRecord, locationText, gateEndMsOf } from '../types';
 import { BatchSwitches, OperatorOverridePanel } from './BatchSwitches';
 import { AdminOrderActions } from './AdminOrderActions';
 
@@ -74,7 +74,7 @@ const arrivalCheck = (o: OrderRecord): { text: string; late: boolean } | null =>
   const sentMs = o.deliveredAt ? Date.parse(o.deliveredAt) : NaN;
   if (promised === null || !Number.isFinite(sentMs)) return null;
   const outside = o.cart === 'store' || o.cart === 'food';
-  const arriveMs = outside ? sentMs + GATE_ARRIVAL_MINUTES * 60000 : sentMs;
+  const arriveMs = outside ? gateEndMsOf(o) : sentMs;
   const diff = Math.round((promised - arriveMs) / 60000);
   const sent = outside ? `sent ${clock(sentMs)}, at the gate about ${clock(arriveMs)} (estimated)` : `arrived ${clock(sentMs)}`;
   const verdict = diff >= 0 ? `on time, ${diff} min to spare` : `late by ${-diff} min`;
@@ -85,7 +85,7 @@ const arrivalCheck = (o: OrderRecord): { text: string; late: boolean } | null =>
 const seenAfterGate = (o: OrderRecord, seenMs: number): string => {
   const sentMs = o.deliveredAt ? Date.parse(o.deliveredAt) : NaN;
   if (!Number.isFinite(sentMs) || !seenMs) return '';
-  const gateMs = sentMs + GATE_ARRIVAL_MINUTES * 60000;
+  const gateMs = gateEndMsOf(o);
   return seenMs >= gateMs ? `Opened the app after arrival, ${clock(seenMs)}` : '';
 };
 

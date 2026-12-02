@@ -30,7 +30,10 @@ export default async function handler(req, res) {
     const forced = String(req.query?.force || ''); // ?force=lunch sends one now (testing)
     for (const kind of Object.keys(OFF_DAYS)) {
       const r = cfg[kind];
-      const start = Number(r.hour) * 60 + Number(r.min);
+      // Sunday lunch closes an hour later than the other days, so its reminder goes out an hour later too
+      const sunday = kind === 'lunch' && weekday === 0;
+      const start = Number(r.hour) * 60 + Number(r.min) + (sunday ? 60 : 0);
+      const body = sunday && r.sundayBody ? r.sundayBody : r.body;
       const due = forced ? forced === kind : r.on !== false && minNow >= start && minNow < start + WINDOW_MIN && !OFF_DAYS[kind].includes(weekday);
       if (!due) continue;
       if (!forced) {
@@ -42,7 +45,7 @@ export default async function handler(req, res) {
         }
       }
       const docs = await allTokenDocs(db);
-      const ok = await sendItems(docs.map((d) => ({ ref: d.ref, token: d.data().token, data: dataFor(r.title, r.body, `roomly-${kind}`) })));
+      const ok = await sendItems(docs.map((d) => ({ ref: d.ref, token: d.data().token, data: dataFor(r.title, body, `roomly-${kind}`) })));
       if (!forced) await logPush(db, `${dateKey}_${kind}`, { sent: ok, total: docs.length });
       out.sent.push(`${kind}: ${ok} of ${docs.length}`);
     }

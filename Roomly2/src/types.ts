@@ -91,6 +91,8 @@ export interface OrderRecord {
   deliveryTime: string; // descriptive window
   createdAt: string;
   deliveredAt?: string;
+  /** Outside orders: admin shortened the gate countdown; the order was at the gate by this time */
+  gateEndsAt?: string;
   /** Inside: when the runner tapped "Done packing, on my way" (starts the 15-minute timer) */
   onTheWayAt?: string;
   onTheWayAtMs?: number;
@@ -252,6 +254,17 @@ export const roomText = (o: { area?: string; building?: string; room?: string })
  */
 export type OrderStage = 'unpaid' | 'received' | 'packaging' | 'onway' | 'delivered' | 'cancelled';
 export const GATE_COUNTDOWN_MS = 15 * 60000;
+/**
+ * When an outside order reaches the school gate: the "Order delivered" tap plus the 15-minute countdown,
+ * or earlier when admin shortened it (gateEndsAt, set from the real time admin knew it was there).
+ */
+export const gateEndMsOf = (o: any): number => {
+  const sent = Date.parse(o?.deliveredAt || '');
+  if (!Number.isFinite(sent)) return NaN;
+  const normal = sent + GATE_COUNTDOWN_MS;
+  const early = Date.parse(o?.gateEndsAt || '');
+  return Number.isFinite(early) && early >= sent ? Math.min(normal, early) : normal;
+};
 
 export function orderStageOf(o: OrderRecord, now: number = Date.now()): OrderStage {
   if (!o) return 'unpaid';
@@ -260,8 +273,8 @@ export function orderStageOf(o: OrderRecord, now: number = Date.now()): OrderSta
   if (outside) {
     const part = o.cart === 'food' ? o.foodStatus : o.storeStatus;
     if (part === 'sent' || o.status === 'Delivered') {
-      const at = Date.parse(o.deliveredAt || '');
-      return Number.isFinite(at) && now - at < GATE_COUNTDOWN_MS ? 'onway' : 'delivered';
+      const end = gateEndMsOf(o);
+      return Number.isFinite(end) && now < end ? 'onway' : 'delivered';
     }
     if (o.paymentStatus === 'payment_confirmed') return 'packaging';
     if (o.paymentStatus === 'payment_sent') return 'received';

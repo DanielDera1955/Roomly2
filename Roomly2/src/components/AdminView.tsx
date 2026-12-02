@@ -1,6 +1,5 @@
 import { AdminActionBoard } from './AdminActionBoard';
 import { AdminChannels } from './AdminChannels';
-import { PostsDue, PostSchedule } from './AdminPosts';
 import { AdminWeeklyPanel } from './WeeklyAvailability';
 import React, { useState, useEffect } from 'react';
 import { NoPhoto } from './NoPhoto';
@@ -163,7 +162,7 @@ const FoodOptionsEditor: React.FC<{ value: FoodOptions; source: Product['source'
   );
 };
 
-type AdminTab = 'posts' | 'dashboard' | 'orders' | 'team' | 'applications' | 'money' | 'feedback' | 'products' | 'requests' | 'categories' | 'customers' | 'activity' | 'hub' | 'league' | 'alerts' | 'contacts';
+type AdminTab = 'dashboard' | 'orders' | 'team' | 'applications' | 'money' | 'feedback' | 'products' | 'requests' | 'categories' | 'customers' | 'activity' | 'hub' | 'league' | 'alerts' | 'contacts';
 
 export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpdated }) => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
@@ -783,17 +782,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
             <span>Alerts</span>
           </button>
 
-          <button
-            type="button"
-            onClick={() => setCurrentTab('posts')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
-              currentTab === 'posts'
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-            }`}
-          >
-            <span>Posts</span>
-          </button>
         </div>
       </header>
 
@@ -801,12 +789,6 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
       <div className="p-4 space-y-4 max-w-[540px] mx-auto">
         {/* ================= ACTION NEEDED: always first, on every tab ================= */}
         <AdminActionBoard />
-
-        {/* Promotion posts whose time has come: copy or share, then tap Posted */}
-        <PostsDue />
-
-        {/* ================= POSTS: WhatsApp groups and the post schedule ================= */}
-        {currentTab === 'posts' && <PostSchedule />}
 
         {/* ================= DASHBOARD: performance and decisions ================= */}
         {currentTab === 'dashboard' && (
@@ -1972,7 +1954,7 @@ const FoodBatchPicker: React.FC<{ value: string[]; onChange: (v: string[]) => vo
           </button>
         ))}
       </div>
-      <p className="text-[10px] text-slate-500">Students see a dish only while its batch is taking orders: lunch until 12:30pm, then dinner.</p>
+      <p className="text-[10px] text-slate-500">Students see a dish only while its batch is taking orders: lunch until 11:30am (12:30pm on Sunday), then dinner.</p>
     </div>
   );
 };

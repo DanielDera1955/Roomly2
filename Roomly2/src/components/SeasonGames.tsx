@@ -39,15 +39,6 @@ const countdown = (ms: number) => {
   const m = Math.floor((t % 3600000) / 60000);
   return d > 0 ? `${d}d ${h}h` : `${h}h ${m}m`;
 };
-const ago = (ms: number) => {
-  if (!ms) return 'No activity yet';
-  const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
-  if (m < 2) return 'Active just now';
-  if (m < 60) return `Active ${m}m ago`;
-  const h = Math.round(m / 60);
-  if (h < 24) return `Active ${h}h ago`;
-  return h < 48 ? 'Active yesterday' : `Active ${Math.round(h / 24)} days ago`;
-};
 
 const Modal: React.FC<{ title: string; onClose: () => void; children: React.ReactNode }> = ({ title, onClose, children }) => (
   <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60">
@@ -609,10 +600,12 @@ export const ChallengeTable: React.FC<{
                         {self && <span className="shrink-0 px-1 rounded bg-[#0e9f55] text-white text-[8px] font-black">YOU</span>}
                         {!self && r.ready === false && <span className="shrink-0 px-1 rounded bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-300 text-[8px] font-black">RULES PENDING</span>}
                       </p>
-                      <p className="text-[10px] text-slate-400 truncate">
-                        {r.tag ? `${r.tag} · ` : ''}
-                        {preStart ? `Joined ${joinedAgo(r.lastActiveMs)}` : ago(r.lastActiveMs)}
-                      </p>
+                      {(r.tag || preStart) && (
+                        <p className="text-[10px] text-slate-400 truncate">
+                          {r.tag ? `${r.tag}${preStart ? ' · ' : ''}` : ''}
+                          {preStart ? `Joined ${joinedAgo(r.lastActiveMs)}` : ''}
+                        </p>
+                      )}
                     </div>
                     <span className="w-10 text-center text-sm font-black text-[#0e9f55] tabular-nums">{r.pts}</span>
                   </div>

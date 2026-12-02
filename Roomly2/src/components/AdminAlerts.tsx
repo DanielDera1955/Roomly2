@@ -11,7 +11,7 @@ const h = 'text-xs font-black uppercase tracking-wider text-slate-500';
 type Alert = { on: boolean; hour?: number; min?: number; title: string; body: string };
 // Defaults must match api/_push.js
 const DEFAULTS: Record<string, Alert & { label: string; hint: string; timed: boolean }> = {
-  lunch: { label: 'Lunch closes soon', hint: 'Every day except Monday', timed: true, on: true, hour: 11, min: 30, title: 'Lunch closes in 1 hour', body: 'Order before 12:30pm and it reaches the school gate before 1:30pm.' },
+  lunch: { label: 'Lunch closes soon', hint: 'Every day except Monday (Sunday goes out an hour later)', timed: true, on: true, hour: 10, min: 30, title: 'Lunch closes in 1 hour', body: 'Order before 11:30am and it reaches the school gate before 1:30pm.' },
   dinner: { label: 'Dinner closes soon', hint: 'Every day except Sunday', timed: true, on: true, hour: 17, min: 0, title: 'Dinner closes in 1 hour', body: 'Order before 6:00pm and it reaches the school gate before 7:00pm.' },
   room: { label: 'Room delivery closes soon', hint: 'Every day', timed: true, on: true, hour: 19, min: 50, title: 'Room delivery closes in 1 hour', body: 'Order before 8:50pm and it reaches your room before 9:30pm.' },
   credit: { label: 'Credit ready', hint: 'To the top 3 when credits are issued, right after the week closes. You can use {game} and {value}.', timed: false, on: true, title: 'Your {value} {game} credit is ready', body: 'Open your credits to see when it opens. Once open it lasts 24 hours, so order food and use it.' },

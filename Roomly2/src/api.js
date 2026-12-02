@@ -3051,6 +3051,38 @@ export async function setPackMark(orderId, mark) {
   return mark;
 }
 
+/**
+ * Admin: an outside order is already at the gate, so end or shorten its 15-minute gate countdown.
+ * minutesLeft 0 = at the gate now. The time saved is the real time of the tap, never the promised time.
+ * @returns {Promise<any>}
+ */
+export async function shortenGateCountdown(orderId, minutesLeft = 0) {
+  const left = Math.max(0, Math.min(14, Math.floor(Number(minutesLeft) || 0)));
+  const updated = await patchOrder(orderId, (o) => {
+    if (o.cart !== 'store' && o.cart !== 'food') throw new Error('Only outside orders have a gate countdown.');
+    const sent = Date.parse(o.deliveredAt || '');
+    if (o.status !== 'Delivered' || !Number.isFinite(sent)) throw new Error('Tap "Sent to gate" first.');
+    const nowMs = Date.now();
+    const normalEnd = sent + 15 * 60000;
+    const newEnd = nowMs + left * 60000;
+    if (nowMs >= normalEnd) throw new Error('The countdown is already over.');
+    if (newEnd >= normalEnd) throw new Error('That is not shorter than the time left. Pick a smaller number.');
+    const prev = Date.parse(o.gateEndsAt || '');
+    if (Number.isFinite(prev) && prev <= newEnd) throw new Error('The countdown is already that short.');
+    const at = new Date(nowMs).toISOString();
+    o.gateEndsAt = new Date(newEnd).toISOString();
+    o.history.push({
+      status: o.status,
+      timestamp: at,
+      note: left === 0 ? 'Roomly confirmed the order is at the school gate' : `Roomly shortened the gate countdown: at the gate in ${left} min`,
+      updatedBy: 'Roomly',
+    });
+  });
+  if (!updated) throw new Error('Order not found.');
+  logActivity('order', left === 0 ? `marked ${orderLabel(updated)} as at the gate now` : `shortened the gate countdown on ${orderLabel(updated)} to ${left} min`, orderId);
+  return updated;
+}
+
 /** Live list of PAID orders (payment marked as sent) that contain this operator's items. kind: 'store' | 'food' */
 export function subscribeOperatorOrders(kind, cb) {
   const field = kind === 'food' ? 'hasFood' : 'hasStore';

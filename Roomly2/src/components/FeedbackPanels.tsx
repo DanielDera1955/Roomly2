@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Star } from 'lucide-react';
 import { subscribeMyRatings, subscribeAllRatings, subscribeFeedbackMessages, setFeedbackStatus, subscribeOrders } from '../api.js';
 import { arrivalDeadlineMs, GATE_ARRIVAL_MINUTES } from '../config';
+import { gateEndMsOf } from '../types';
 
 const card = 'bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3';
 const avg = (list: any[]) => (list.length ? list.reduce((t, r) => t + (r.score || 0), 0) / list.length : 0);
@@ -160,7 +161,7 @@ const OnTimePanel: React.FC<{ ratings: any[] }> = ({ ratings }) => {
         const key = o.operatorName || 'Roomly';
         if (!m[key]) m[key] = { name: key, sent: 0, onTime: 0, yes: 0, asked: 0 };
         m[key].sent++;
-        if (Date.parse(o.deliveredAt) + GATE_ARRIVAL_MINUTES * 60000 <= promised) m[key].onTime++;
+        if (gateEndMsOf(o) <= promised) m[key].onTime++;
       });
     ratings
       .filter((r) => r.onTime === 'yes' || r.onTime === 'no')
