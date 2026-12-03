@@ -49,7 +49,7 @@ import { AdminContacts } from './AdminContacts';
 import { AdminGuide } from './AdminGuide';
 import { AdminPriceLists } from './AdminPriceLists';
 import { AdminDispatch, AdminTeam, AdminMoney, useOpenSettlements, needsAction } from './AdminDispatch';
-import { AdminInsights } from './AdminInsights';
+import { AdminInsights, clearInsightsCache } from './AdminInsights';
 import { AdminRequests, useWaitingRequestCount } from './AdminRequests';
 import { AdminFeedbackPanel } from './FeedbackPanels';
 import { ActivityLog } from './ActivityLog';
@@ -172,7 +172,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
   const [pinError, setPinError] = useState('');
 
   // Active Admin Tab
-  const [currentTab, setCurrentTab] = useState<AdminTab>('dashboard');
+  const [currentTab, setCurrentTab] = useState<AdminTab>('orders');
   const newApplications = useNewApplicationCount() + useNewShopApplications();
   const waitingRequests = useWaitingRequestCount();
   // Red count on the Money tab: days sent and waiting for your confirmation, or overdue
@@ -230,6 +230,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
   // Customers are the costly one (one read per profile), so they load only when the Customers tab is open.
   const fetchAllData = async (force = false) => {
     setLoading(true);
+    if (force) clearInsightsCache();
     try {
       const [ordList, catList, prodList, runList] = await Promise.all([
         getOrders(),
@@ -249,7 +250,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
     }
   };
 
-  const currentTabRef = React.useRef<AdminTab>('dashboard');
+  const currentTabRef = React.useRef<AdminTab>('orders');
   useEffect(() => {
     currentTabRef.current = currentTab;
   }, [currentTab]);

@@ -24,20 +24,25 @@ export const AdminChannels: React.FC = () => {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [gamers, setGamers] = useState<any[]>([]);
   const [days, setDays] = useState(7);
-  const [open, setOpen] = useState(true);
+  // Collapsed by default: the gamers and visits listeners read many documents, so they start only when you expand it
+  const [open, setOpen] = useState(false);
 
   useEffect(() => subscribeOrders((list: OrderRecord[]) => setOrders(list || [])), []);
-  useEffect(() => subscribeGamers((list: any[]) => setGamers(list || [])), []);
+  useEffect(() => {
+    if (!open) return;
+    return subscribeGamers((list: any[]) => setGamers(list || []));
+  }, [open]);
   // Visits from tagged links (one per phone, per tag, per day)
   const [visits, setVisits] = useState<any[]>([]);
   useEffect(() => {
+    if (!open) return;
     const since = days ? Date.now() - days * DAY : 0;
     return onSnapshot(
       query(collection(db, 'visits'), where('atMs', '>=', since)),
       (snap) => setVisits(snap.docs.map((d) => d.data())),
       () => setVisits([])
     );
-  }, [days]);
+  }, [days, open]);
 
   const from = days ? Date.now() - days * DAY : 0;
   const rows = new Map<string, { visits: number; newCustomers: number; paidOrders: number; gamers: number }>();

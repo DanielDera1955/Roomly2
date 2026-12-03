@@ -100,6 +100,12 @@ const Bars: React.FC<{ rows: [string, number, string][]; color?: string; empty?:
 
 const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 
+// The Dashboard's numbers cost many reads, so each range is kept for 5 minutes (the header Refresh button clears it)
+const insightsCache = new Map<number, { at: number; data: [any[], any[], any[], any[]] }>();
+export function clearInsightsCache() {
+  insightsCache.clear();
+}
+
 /** Admin Dashboard: where you make money, what sells, who buys, when, what is missing, and how the team performs */
 export const AdminInsights: React.FC = () => {
   const [range, setRange] = useState<Range>(7);
@@ -120,10 +126,23 @@ export const AdminInsights: React.FC = () => {
 
   useEffect(() => {
     let alive = true;
+    const hit = insightsCache.get(range);
+    if (hit && Date.now() - hit.at < 5 * 60000) {
+      const [d, r, s, p] = hit.data;
+      setDays(d);
+      setRequests(r);
+      setSettlements(s);
+      setCatalog(p);
+      setLoading(false);
+      return () => {
+        alive = false;
+      };
+    }
     setLoading(true);
     Promise.all([getDaySummaries(ymd(prevStart), to), getRequestsRange(from, to), getSettlementsRange(from, to), getProductsFresh()]).then(
       ([d, r, s, p]) => {
         if (!alive) return;
+        insightsCache.set(range, { at: Date.now(), data: [d, r, s, p] });
         setDays(d);
         setRequests(r);
         setSettlements(s);
