@@ -217,7 +217,7 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
 
         {hero && (
           <div className="rounded-xl bg-black/20 px-3.5 py-3.5">
-            <p className="text-[12px] font-semibold text-emerald-100/90">{hero.room ? 'In your room from' : 'At the gate from'}</p>
+            <p className="text-[12px] font-semibold text-emerald-100/90">{hero.room ? 'Arrives in your room from' : 'Arrives at school gate from'}</p>
             <p className="text-[34px] leading-none font-black tracking-tight">{hero.from}</p>
             <p className="mt-2 text-[17px] leading-tight font-extrabold">
               No later than <span className="text-amber-200">{hero.arrive}</span>
@@ -260,7 +260,7 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
                 </div>
                 <p className="mt-0.5 pl-3.5 text-[11px] text-emerald-50/90">Order before {r.orderEnd}</p>
                 <p className="pl-3.5 text-[11px] text-emerald-50/90">
-                  {r.room ? 'In your room' : 'At the gate'} from {r.from}, no later than {r.arrive}
+                  {r.room ? 'Arrives in your room' : 'Arrives at school gate'} from {r.from}, no later than {r.arrive}
                 </p>
                 {r.fee && <p className="pl-3.5 text-[10.5px] font-bold text-amber-200">{r.fee}</p>}
               </div>
