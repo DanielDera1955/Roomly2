@@ -189,9 +189,10 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
     ? `Order now for ${hero.name}`
     : hero.tag === 'NEXT'
     ? `Next: ${hero.name}`
-    : heroClosed
-    ? 'Closed for today'
-    : `Order now for ${niceDay(String(hero.tag))}`;
+    : 'Closed for today';
+  // The batch is on another day (today's is over): say so plainly, so nobody has to work it out from the clock
+  const heroNextDay = !!hero && !heroOpen && !heroClosed && hero.tag !== 'NEXT';
+  const dayPhrase = !heroNextDay ? '' : String(hero!.tag) === 'TOMORROW' ? 'tomorrow' : `on ${niceDay(String(hero!.tag))}`;
   // Live countdown to the cut-off of the open batch (only when under 3 hours away)
   const leftMs = heroOpen && hero?.closeAt ? hero.closeAt.getTime() - now.getTime() : 0;
   const leftText =
@@ -215,15 +216,24 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
           <span className="shrink-0 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-white whitespace-nowrap">{badge}</span>
         </div>
 
+        {(heroNextDay || heroClosed) && (
+          <div className="rounded-xl bg-amber-300 text-amber-950 px-3.5 py-2.5 text-[14px] font-extrabold leading-snug">
+            {heroNextDay ? `Today's orders are closed. Order now and it arrives ${dayPhrase}.` : 'Not taking orders right now.'}
+          </div>
+        )}
+
         {hero && (
-          <div className="rounded-xl bg-black/20 px-3.5 py-3.5">
-            <p className="text-[12px] font-semibold text-emerald-100/90">{hero.room ? 'Arrives in your room from' : 'Arrives at school gate from'}</p>
+          <div className={`rounded-xl bg-black/20 px-3.5 py-3.5 ${heroClosed ? 'opacity-70' : ''}`}>
+            <p className="text-[12px] font-semibold text-emerald-100/90">
+              {hero.room ? 'Arrives in your room' : 'Arrives at school gate'}
+              {heroNextDay ? ` ${dayPhrase}` : ''} from
+            </p>
             <p className="text-[34px] leading-none font-black tracking-tight">{hero.from}</p>
             <p className="mt-2 text-[17px] leading-tight font-extrabold">
               No later than <span className="text-amber-200">{hero.arrive}</span>
             </p>
             <div className="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <p className="text-[13px] font-extrabold">Order before {hero.orderEnd}</p>
+              <p className="text-[13px] font-extrabold">{heroClosed ? 'Last batch: order before ' : 'Order before '}{hero.orderEnd}{heroNextDay ? ` ${dayPhrase}` : ''}</p>
               {leftText && <p className="text-[12px] font-bold text-amber-200">{leftText}</p>}
             </div>
             {hero.fee && <p className="mt-1 text-[12px] font-bold text-amber-200">{hero.fee}</p>}
