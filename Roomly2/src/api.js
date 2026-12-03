@@ -2036,6 +2036,11 @@ export async function markCustomerContacted(id, list, on = true) {
       on ? { contactedAt: new Date().toISOString(), contactedList: String(list || 'none') } : { contactedAt: null, contactedList: null },
       { merge: true }
     );
+    // Keep the saved customer list in step so the mark does not vanish when the tab is reopened
+    if (customersRaw) {
+      const hit = customersRaw.docs.find((x) => x.id === String(id));
+      if (hit) hit.data = { ...hit.data, ...(on ? { contactedAt: new Date().toISOString(), contactedList: String(list || 'none') } : { contactedAt: null, contactedList: null }) };
+    }
     return true;
   } catch (e) {
     console.error('Contacted mark not saved', e);
@@ -2043,13 +2048,25 @@ export async function markCustomerContacted(id, list, on = true) {
   }
 }
 
+/**
+ * Admin: the whole customers collection costs one read per profile, so it is kept for 5 minutes and shared
+ * by the Customers tab and the Insights names. force = true reads it again (Refresh button).
+ */
+let customersRaw = null; // { at, docs: [{ id, data }] }
+async function readCustomersRaw(force = false) {
+  if (!force && customersRaw && Date.now() - customersRaw.at < 5 * 60000) return customersRaw.docs;
+  const snap = await getDocs(collection(db, 'customers'));
+  customersRaw = { at: Date.now(), docs: snap.docs.map((d) => ({ id: d.id, data: d.data() })) };
+  return customersRaw.docs;
+}
+
 /** @returns {Promise<any>} */
-export async function getAllCustomers() {
+export async function getAllCustomers(force = false) {
   try {
-    const [snap, orders] = await Promise.all([getDocs(collection(db, 'customers')), getOrders()]);
+    const [rawDocs, orders] = await Promise.all([readCustomersRaw(force), getOrders()]);
     const byPhone = {};
-    snap.docs.forEach((d) => {
-      const c = { ...d.data(), _id: d.id };
+    rawDocs.forEach((d) => {
+      const c = { ...d.data, _id: d.id };
       if (!byPhone[c.phone] || (c.updatedAt || '') > (byPhone[c.phone].updatedAt || '')) byPhone[c.phone] = c;
     });
     return Object.values(byPhone).map((c) => {
@@ -2897,6 +2914,7 @@ export async function resetCustomerPhone(phone) {
   snap.docs.forEach((d) => batch.delete(d.ref));
   batch.delete(doc(db, 'phones', await phoneKey(p)));
   await batch.commit();
+  customersRaw = null;
   return true;
 }
 
@@ -4616,9 +4634,9 @@ export async function getDaySummaries(from, to) {
 export async function getCustomerNames() {
   const names = {};
   try {
-    const snap = await getDocs(collection(db, 'customers'));
-    snap.forEach((d) => {
-      const c = d.data();
+    const rawDocs = await readCustomersRaw();
+    rawDocs.forEach((d) => {
+      const c = d.data;
       if (c.phone && c.name) names[c.phone] = c.name;
     });
   } catch (e) {
@@ -5249,7 +5267,7 @@ export async function sendFeedback(type, message, phone, info = {}) {
 /** Admin: every message, newest first */
 export function subscribeFeedbackMessages(cb) {
   return onSnapshot(
-    query(collection(db, 'feedback'), orderBy('atMs', 'desc'), limit(200)),
+    query(collection(db, 'feedback'), orderBy('atMs', 'desc'), limit(50)),
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
     () => cb([])
   );
@@ -5301,7 +5319,7 @@ export async function submitRunnerApplication(form) {
 /** Admin: every application, newest first */
 export function subscribeRunnerApplications(cb) {
   return onSnapshot(
-    query(collection(db, 'runnerApplications'), orderBy('atMs', 'desc'), limit(200)),
+    query(collection(db, 'runnerApplications'), orderBy('atMs', 'desc'), limit(50)),
     (snap) => cb(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
     () => cb([])
   );

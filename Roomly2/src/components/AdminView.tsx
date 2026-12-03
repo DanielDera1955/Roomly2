@@ -226,40 +226,56 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
 
   const [loading, setLoading] = useState(false);
 
-  const fetchAllData = async () => {
+  // Catalog, runners and orders: loaded once at login and again only when you tap Refresh.
+  // Customers are the costly one (one read per profile), so they load only when the Customers tab is open.
+  const fetchAllData = async (force = false) => {
     setLoading(true);
     try {
-      const [ordList, catList, prodList, runList, custList] = await Promise.all([
+      const [ordList, catList, prodList, runList] = await Promise.all([
         getOrders(),
         getCategories(),
         getProductsFresh(),
         getRunners(),
-        getAllCustomers(),
       ]);
       setOrders(ordList);
       setCategories(catList);
       setProducts(prodList);
       setRunners(runList);
-      setCustomers(custList);
+      if (currentTabRef.current === 'customers') {
+        setCustomers(await getAllCustomers(force === true));
+      }
     } finally {
       setLoading(false);
     }
   };
 
+  const currentTabRef = React.useRef<AdminTab>('dashboard');
+  useEffect(() => {
+    currentTabRef.current = currentTab;
+  }, [currentTab]);
+
+  // One load at login (the order listener below no longer triggers a second one)
   useEffect(() => {
     if (isAuthenticated) {
       fetchAllData();
     }
   }, [isAuthenticated]);
 
-  // Live updates: refresh whenever any order changes
+  // Customers load when their tab opens (kept for 5 minutes, so switching back and forth is free)
+  useEffect(() => {
+    if (!isAuthenticated || currentTab !== 'customers') return;
+    getAllCustomers().then((list: any[]) => setCustomers(list || []));
+  }, [isAuthenticated, currentTab]);
+
+  // Live updates: the order list follows the listener itself. It no longer re-downloads customers,
+  // runners and the catalog every time one order changes.
   useEffect(() => {
     if (!isAuthenticated) return;
     return subscribeOrders((list: any[]) => {
       const ids = new Set<string>((list || []).map((o) => o.id));
       if (seenIds.current && (list || []).some((o) => !seenIds.current!.has(o.id))) playChime('order');
       seenIds.current = ids;
-      fetchAllData();
+      setOrders(list || []);
     });
   }, [isAuthenticated]);
 
@@ -554,7 +570,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={fetchAllData}
+              onClick={() => fetchAllData(true)}
               className="p-2 text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               title="Refresh all data"
             >
@@ -1891,7 +1907,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
                       onClick={async () => {
                         if (window.confirm('Reset this customer? The phone number can then be registered again with a new PIN. Their saved details and order list are removed.')) {
                           await resetCustomerPhone(c.phone);
-                          fetchAllData();
+                          fetchAllData(true);
                         }
                       }}
                       className="mt-1 text-[10px] font-bold text-rose-500 hover:underline cursor-pointer"
