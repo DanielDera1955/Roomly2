@@ -40,7 +40,7 @@ interface DeliveryPromiseBannerProps {
  */
 export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mode, tab, storeOpensAtMs = 0 }) => {
   const [, setTick] = useState(0);
-  // Compact by default: the headline only; the details open on tap
+  // Compact by default: the big arrival time only; the full list of batches opens on tap
   const [more, setMore] = useState(false);
 
   useEffect(() => {
@@ -60,7 +60,7 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
   // Which section the student is in, named the way the home cards name it
   const section = side === 'inside' ? 'School Canteen Items' : side === 'food' ? 'Food Outside School' : 'Store Items Outside School';
   type Tag = 'OPEN NOW' | 'NEXT' | 'CLOSED' | string;
-  type Row = { name: string; orderEnd: string; from: string; arrive: string; tag: Tag; fee?: string; room?: boolean };
+  type Row = { name: string; orderEnd: string; from: string; arrive: string; tag: Tag; fee?: string; room?: boolean; closeAt?: Date };
 
   let badge = '';
   let headline = '';
@@ -86,7 +86,8 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
       const today = next.batch.dayLabel === 'Today';
       const when = next.batch.dayLabel.toLowerCase();
       headline = today ? 'Taking orders now' : 'Delivery Times';
-      rows = [{ name: 'Night batch', room: true, orderEnd: orderBy, from, arrive, tag: today ? 'OPEN NOW' : when.toUpperCase() }];
+      const closeAt = today ? new Date(new Date(now).setHours(0, INSIDE_ORDER_BY_MIN, 0, 0)) : undefined;
+      rows = [{ name: 'Night batch', room: true, orderEnd: orderBy, from, arrive, tag: today ? 'OPEN NOW' : when.toUpperCase(), closeAt }];
       if (next.unconfirmed) notes.push('No runner has confirmed this batch yet. You pay once a runner confirms.');
       if (note) notes.push(note);
     }
@@ -124,7 +125,7 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
           else if (now.getTime() >= batchCloseDate(o, side).getTime()) tag = 'CLOSED';
           else tag = 'NEXT';
           // The store run can leave as late as the end of the late-order window, so the range starts from there
-          return [{ name: nameOf(o.id), orderEnd: timeLabelFull(end), from: fromOf(side === 'store' ? OUTSIDE_STORE_GRACE_END_MIN : end), arrive: gateOf(o.id), tag }];
+          return [{ name: nameOf(o.id), orderEnd: timeLabelFull(end), from: fromOf(side === 'store' ? OUTSIDE_STORE_GRACE_END_MIN : end), arrive: gateOf(o.id), tag, closeAt: o.orderBy instanceof Date ? o.orderBy : undefined }];
         }
         // Food: each batch has a normal window and a late window (higher delivery fee)
         const lateEnd = foodLateOrderByMin(o.id);
@@ -141,13 +142,14 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
           return 'NEXT';
         };
         const mainOpen = now.getTime() < o.orderBy.getTime();
-        const main: Row = { name: nameOf(o.id), orderEnd: timeLabelFull(end), from: o.id === 'midday' && end === DAY_FOOD_ORDER_BY_MIN ? timeLabelFull(LUNCH_GATE_FROM_MIN) : fromOf(end), arrive: gateOf(o.id), tag: tagFor(o.orderBy, mainOpen) };
+        const main: Row = { name: nameOf(o.id), orderEnd: timeLabelFull(end), from: o.id === 'midday' && end === DAY_FOOD_ORDER_BY_MIN ? timeLabelFull(LUNCH_GATE_FROM_MIN) : fromOf(end), arrive: gateOf(o.id), tag: tagFor(o.orderBy, mainOpen), closeAt: o.orderBy };
         const late: Row = {
           name: `Late ${nameOf(o.id).toLowerCase()}`,
           orderEnd: timeLabelFull(lateEnd),
           from: fromOf(lateEnd),
           arrive: timeLabelFull(outsideArriveByFor(o.id, true)),
           tag: tagFor(lateClose, !mainOpen),
+          closeAt: lateClose,
           fee: `Late delivery ₦${lateFoodFee().toLocaleString()}`,
         };
         // No late row when the vendor for this batch has switched late orders off (e.g. the lunch vendor)
@@ -176,18 +178,76 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
       ? 'bg-black/20 text-emerald-100/70'
       : 'bg-amber-300 text-amber-950';
 
+  // The batch a student gets if they order now: the open one, else the next one coming
+  const hero: Row | undefined = rows.find((r) => r.tag === 'OPEN NOW') || rows.find((r) => r.tag === 'NEXT') || rows.find((r) => r.tag !== 'CLOSED' && r.tag !== 'NOT AVAILABLE TODAY') || rows[0];
+  const heroOpen = !!hero && hero.tag === 'OPEN NOW';
+  const heroClosed = !!hero && (hero.tag === 'CLOSED' || hero.tag === 'NOT AVAILABLE TODAY');
+  const niceDay = (t: string) => (t === 'TOMORROW' || t === 'TODAY' ? t.toLowerCase() : t.charAt(0) + t.slice(1).toLowerCase());
+  const heroLabel = !hero
+    ? headline
+    : heroOpen
+    ? `Order now for ${hero.name}`
+    : hero.tag === 'NEXT'
+    ? `Next: ${hero.name}`
+    : heroClosed
+    ? 'Closed for today'
+    : `Order now for ${niceDay(String(hero.tag))}`;
+  // Live countdown to the cut-off of the open batch (only when under 3 hours away)
+  const leftMs = heroOpen && hero?.closeAt ? hero.closeAt.getTime() - now.getTime() : 0;
+  const leftText =
+    leftMs > 0 && leftMs < 3 * 3600000
+      ? leftMs < 60000
+        ? 'Under 1 min left to order'
+        : leftMs < 3600000
+        ? `${Math.ceil(leftMs / 60000)} min left to order`
+        : `${Math.floor(leftMs / 3600000)}h ${String(Math.ceil((leftMs % 3600000) / 60000) % 60).padStart(2, '0')}m left to order`
+      : '';
+
   return (
     <div>
     {/* The section name sits above the card so it is clear which section the student is in */}
     <p className="px-1 mb-2 text-sm font-semibold text-slate-900 dark:text-white">You're in: {section}</p>
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-emerald-800 text-white px-3.5 py-3 shadow-md shadow-emerald-950/10">
+    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-600 via-teal-700 to-emerald-800 text-white px-4 py-4 shadow-md shadow-emerald-950/10">
       <div className="absolute -right-4 -bottom-4 w-28 h-28 bg-white/10 rounded-full blur-xl pointer-events-none" />
-      <div className="relative z-10 space-y-2">
+      <div className="relative z-10 space-y-3">
         <div className="flex items-start justify-between gap-2">
-          <h2 className="min-w-0 text-[15px] font-extrabold tracking-tight leading-snug">{headline}</h2>
+          <h2 className="min-w-0 text-[13px] font-extrabold uppercase tracking-wide text-emerald-100 leading-snug">{heroLabel}</h2>
           <span className="shrink-0 px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-bold text-white whitespace-nowrap">{badge}</span>
         </div>
-        {rows.length > 0 && (
+
+        {hero && (
+          <div className="rounded-xl bg-black/20 px-3.5 py-3.5">
+            <p className="text-[12px] font-semibold text-emerald-100/90">{hero.room ? 'In your room from' : 'At the gate from'}</p>
+            <p className="text-[34px] leading-none font-black tracking-tight">{hero.from}</p>
+            <p className="mt-2 text-[17px] leading-tight font-extrabold">
+              No later than <span className="text-amber-200">{hero.arrive}</span>
+            </p>
+            <div className="mt-3 pt-2.5 border-t border-white/15 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+              <p className="text-[13px] font-extrabold">Order before {hero.orderEnd}</p>
+              {leftText && <p className="text-[12px] font-bold text-amber-200">{leftText}</p>}
+            </div>
+            {hero.fee && <p className="mt-1 text-[12px] font-bold text-amber-200">{hero.fee}</p>}
+          </div>
+        )}
+
+        {notes.map((l) => (
+          <p key={l} className="text-[11px] text-emerald-100/90">
+            {l}
+          </p>
+        ))}
+
+        {rows.length > 1 && (
+          <button
+            type="button"
+            onClick={() => setMore((v) => !v)}
+            aria-expanded={more}
+            className="w-full h-9 rounded-xl bg-white/15 text-[12px] font-bold text-white cursor-pointer"
+          >
+            {more ? 'Hide delivery times' : 'View all delivery times'}
+          </button>
+        )}
+
+        {more && rows.length > 1 && (
           <div className="space-y-1.5">
             {rows.map((r) => (
               <div key={r.name} className="rounded-xl bg-black/15 px-2.5 py-2">
@@ -207,11 +267,6 @@ export const DeliveryPromiseBanner: React.FC<DeliveryPromiseBannerProps> = ({ mo
             ))}
           </div>
         )}
-        {notes.map((l) => (
-          <p key={l} className="text-[11px] text-emerald-100/90">
-            {l}
-          </p>
-        ))}
       </div>
     </div>
     </div>
