@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { outOfStockSummary } from '../config';
 import {
   getRunners,
   startPackagingOrder,
@@ -277,41 +276,32 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
 
   // Outside: the admin relays the order to the store and runs it to the gate
   const storePhone = contactPhoneFor(o);
-  // Vendor message: plain names and quantities only; the one price shown is the total
-  const lineText = (l: any) => {
-    const head = l.isFood
-      ? l.plates > 0
-        ? `${l.name} x ${l.plates} ${l.plates === 1 ? 'plate' : 'plates'}`
-        : `${l.name}, extras only`
-      : `${l.name} x ${l.quantity}`;
-    const rows = [head];
+  // Vendor message: clean and short. Name and number to write on the pack, then each item with its vendor price, then the total
+  const priced = (text: string, amount: number | null | undefined) => (amount && amount > 0 ? `${text}: ${naira(amount)}` : text);
+  const lineRows = (l: any): string[] => {
+    const q = l.quantity || 1;
+    const rows: string[] = [];
+    if (l.isFood) {
+      if (l.plates > 0) rows.push(priced(`${l.name} x ${l.plates} ${l.plates === 1 ? 'plate' : 'plates'}`, l.plateCost ? l.plateCost * l.plates * q : null));
+      else rows.push(`${l.name}, extras only`);
+    } else {
+      rows.push(priced(`${l.name} x ${l.quantity}`, l.unitCost ? l.unitCost * l.quantity : null));
+    }
     l.options.forEach((e: any) => {
-      const q = e.quantity * (l.quantity || 1);
-      rows.push(`  ${e.name}${q > 1 ? ` x ${q}` : ''}`);
+      const n = e.quantity * q;
+      rows.push(priced(`${e.name}${n > 1 ? ` x ${n}` : ''}`, e.cost ? e.cost * n : null));
     });
-    if (l.note) rows.push(`  Note: ${l.note}`);
-    return rows.join('\n');
+    if (l.note) rows.push(`Note: ${l.note}`);
+    return rows;
   };
-  const when = (o as any).deliveryDate
-    ? `${new Date((o as any).deliveryDate + 'T00:00:00').toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' })}, ${o.deliveryTime || ''}`
-    : o.deliveryTime || '';
   const msg = [
     'Roomly Order',
-    when ? `For: ${when}` : '',
-    `Name: ${o.name}`,
-    `Phone: ${o.phone}`,
-    '(Please write this name and number on the package)',
-    '',
-    'Items:',
-    ...(vb ? vb.lines.map((l: any) => lineText(l)) : (o.items || []).map((i: any) => `${i.name} x ${i.quantity}`)),
-    o.outOfStock ? outOfStockSummary(o) : '',
-    '',
+    `Write on the package:\n${o.name}\n${o.phone}`,
+    ...(vb ? vb.lines.flatMap((l: any) => lineRows(l)) : (o.items || []).map((i: any) => `${i.name} x ${i.quantity}`)),
     vb && vb.items > 0 ? `Total: ${naira(vb.items)}${vb.estimated ? ' (estimate, please confirm)' : ''}` : '',
-    '',
-    'Send me a photo of the pack before it leaves.',
   ]
-    .filter((x, k, a) => x !== '' || (k > 0 && a[k - 1] !== ''))
-    .join('\n');
+    .filter((x) => x !== '')
+    .join('\n\n');
   const wa = `https://wa.me/${storePhone ? waNumber(storePhone) : ''}?text=${encodeURIComponent(msg)}`;
   // Say how the pack is marked, with or without a photo, so the student can spot it at the gate (they see it on their order)
   const markBtns = (['phone', 'name'] as const).map((k) => (
