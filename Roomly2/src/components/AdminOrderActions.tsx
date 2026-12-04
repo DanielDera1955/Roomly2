@@ -6,6 +6,7 @@ import {
   markPaymentNotReceived,
   updatePartStatus,
   moveOrderToNextDay,
+  moveOrderToEveningBatch,
   addPackagePhoto,
   setPackMark,
   shortenGateCountdown,
@@ -412,6 +413,16 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
           >
             Move to tomorrow
           </button>
+          {o.cart === 'food' && (o as any).deliveryBatch === 'midday' && (
+            <button
+              type="button"
+              disabled={!!busy}
+              className={plain}
+              onClick={() => run('evening', () => moveOrderToEveningBatch(o.id), "Move this order to today's dinner batch? The student will be told.")}
+            >
+              Move to dinner batch
+            </button>
+          )}
         </div>
       )}
       {!storePhone && !done && <p className="text-[11px] text-slate-500">No store on this order yet: WhatsApp opens without a contact, so pick the store yourself.</p>}

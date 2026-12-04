@@ -4980,6 +4980,33 @@ export async function moveOrderToNextDay(orderId) {
   if (day) logActivity('order', `moved order ${orderId} to ${longDayLabel(day)} (fully booked)`, orderId);
   return day;
 }
+/** Admin: move a lunch food order to today's dinner batch (same price, no extra fee). Returns true when it moved. */
+export async function moveOrderToEveningBatch(orderId) {
+  const staff = getCurrentStaff();
+  if (!auth.currentUser?.uid || !staff || staff.role !== 'admin') throw new Error('Admin only');
+  const n = new Date();
+  const today = `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+  let moved = false;
+  await patchOrder(orderId, (o) => {
+    if (o.cart !== 'food' || o.status === 'Delivered' || o.status === 'Cancelled' || o.foodStatus === 'sent') return;
+    const at = new Date().toISOString();
+    o.deliveryDate = today;
+    o.deliveryBatch = 'evening';
+    o.lateFood = false;
+    o.deliveryTime = outsideDeliveryText(today, 'evening');
+    o.movedAt = at;
+    o.movedBy = 'Roomly';
+    o.history.push({
+      status: o.status,
+      timestamp: at,
+      note: `As agreed, your order now comes in today's dinner batch. ${o.deliveryTime}. Same price, no extra fee.`,
+      updatedBy: 'Roomly',
+    });
+    moved = true;
+  });
+  if (moved) logActivity('order', `moved order ${orderId} to today's dinner batch`, orderId);
+  return moved;
+}
 export async function setOperatorAdminOff(uid, off) {
   await setOperatorAdminOff__raw(uid, off);
   logActivity('staff', `switched operator ${(operatorDocs[uid] || {}).name || uid} ${onOff(!off)}`, uid);
