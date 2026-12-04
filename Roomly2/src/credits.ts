@@ -23,7 +23,15 @@ export type Credit = {
   usedAtMs?: number;
   releaseAfterMs?: number;
   restoredAtMs?: number;
+  kind?: string;
+  reason?: string;
+  noExpiry?: boolean;
 };
+/** A credit Roomly gave by hand (not from Games) */
+export const isRoomlyCredit = (c: { kind?: string } | null | undefined) => Boolean(c && c.kind === 'admin');
+/** "Never expires" or "2d 3h left" */
+export const expiryText = (c: { noExpiry?: boolean; expiresAtMs: number }, nowMs = Date.now()) =>
+  c.noExpiry ? 'Never expires' : `Runs out in ${timeLeft(c.expiresAtMs - nowMs)}`;
 
 /** All of this phone's credits, newest first. A credit stuck on an order that was never paid is given back first. */
 export async function getMyCredits(phone: string): Promise<Credit[]> {

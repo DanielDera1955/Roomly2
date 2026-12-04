@@ -18,7 +18,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { CartItem, CustomerProfile, DeliveryBatchId } from '../types';
-import { getMyCredits, usableCredit, timeLeft, type Credit } from '../credits';
+import { getMyCredits, usableCredit, timeLeft, isRoomlyCredit, expiryText, type Credit } from '../credits';
 import { HOSTELS, BOYS_HOSTELS, GIRLS_HOSTELS, GIRLS_SIDE_OPEN, GIRLS_SOON_MSG, HOSTEL_FLOORS, hostelSideOf, splitFloorRoom, DELIVERY_FEES, deliveryFeeFor, isBagOfWater, CartKind, CART_LABEL, OUT_OF_STOCK_LABEL, OutOfStockChoice, slotsForDay, cartOf, EXPRESS_FEE, EXPRESS_REFUND, EXPRESS_MINUTES, dayWord, longDayLabel, outsideDeliveryText, outsideBannerFor, outsideArriveByFor, timeLabel, timeLabelFull, OUTSIDE_DELIVERY_FEE, outsideLaunchOn, requestReplyInfo, arrivalText, OUTSIDE_STORE_GRACE_END_MIN, isLateFoodOpen, lateFoodFee, FREE_FIRST_DELIVERY_ON, FREE_DELIVERY_VALUE } from '../config';
 import { getNextBatch, getOutsideChoices, getExpressRunners, paystackFor, collectsAsRoomly, storeGraceOpen } from '../api.js';
 import { isValidNigerianPhone, isValidPin, normalizePhone, getFreeDeliveryState } from '../api.js';
@@ -1355,6 +1355,11 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                 <span className="font-mono tabular-nums">-₦{deliveryDiscount.toLocaleString()}</span>
               </div>
             )}
+            {deliveryDiscount > 0 && lateFood && deliveryFee > deliveryDiscount && (
+              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">
+                Your first-order discount covers ₦{deliveryDiscount.toLocaleString()} of the ₦{deliveryFee.toLocaleString()} late delivery fee. You pay ₦{(deliveryFee - deliveryDiscount).toLocaleString()} for delivery.
+              </p>
+            )}
             {deliveryDiscount === 0 && !isExpress && FREE_FIRST_DELIVERY_ON && freeFirst && !freeFirst.eligible && freeFirst.hasHistory && (
               <div className="flex justify-between text-slate-400 dark:text-slate-600 line-through">
                 <span>First order free delivery</span>
@@ -1362,7 +1367,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
               </div>
             )}
             {!isExpress && FREE_FIRST_DELIVERY_ON && !isValidNigerianPhone(phone) && (
-              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">New to Roomly? Your first order has free delivery. It is applied when you enter your number.</p>
+              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">New to Roomly? Your first order has ₦500 off delivery. It is applied when you enter your number. Late orders pay the rest of the late fee.</p>
             )}
             {/* Delivery is per order, not per item: show what it comes to when roommates share one cart */}
             {!isExpress && deliveryFee > 0 && (
@@ -1379,15 +1384,15 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0e9f55]" />
                   <span className="text-[11px] leading-snug text-emerald-900 dark:text-emerald-200">
-                    <span className="block font-bold">Use my Games credit: ₦{credit.value.toLocaleString()} off your items</span>
-                    <span className="block">Runs out in {timeLeft(credit.expiresAtMs - Date.now())}. Not used on delivery.{itemTotal < credit.value ? ` Add ₦${(credit.value - itemTotal).toLocaleString()} more items to use all of it, the rest is lost.` : ''}</span>
+                    <span className="block font-bold">Use my {isRoomlyCredit(credit) ? 'Roomly' : 'Games'} credit: ₦{credit.value.toLocaleString()} off your items</span>
+                    <span className="block">{isRoomlyCredit(credit) && credit.reason ? `${credit.reason}. ` : ''}{expiryText(credit)}. Not used on delivery.{itemTotal < credit.value ? ` Add ₦${(credit.value - itemTotal).toLocaleString()} more items to use all of it, the rest is lost.` : ''}</span>
                   </span>
                 </label>
               </div>
             )}
             {creditApplied > 0 && (
               <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                <span>Games credit</span>
+                <span>{credit && isRoomlyCredit(credit) ? 'Roomly credit' : 'Games credit'}</span>
                 <span className="font-mono tabular-nums text-[#0e9f55]">-₦{creditApplied.toLocaleString()}</span>
               </div>
             )}

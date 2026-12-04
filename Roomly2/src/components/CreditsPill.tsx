@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Ticket, X } from 'lucide-react';
-import { getMyCredits, timeLeft, type Credit } from '../credits';
+import { getMyCredits, timeLeft, isRoomlyCredit, expiryText, type Credit } from '../credits';
 
 const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
 const dt = (ms: number) => new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -44,7 +44,7 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
           <div className="absolute inset-0" onClick={() => setOpen(false)} />
           <div className="relative w-full max-w-[480px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-slate-900 dark:text-white">Your Games credits</h3>
+              <h3 className="text-base font-black text-slate-900 dark:text-white">Your credits</h3>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
@@ -57,9 +57,9 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
                   const locked = Number(c.validFromMs) > now;
                   return (
                     <div key={c.id} className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900">
-                      <p className="text-sm font-black text-slate-900 dark:text-white">{naira(Number(c.value))} food credit</p>
+                      <p className="text-sm font-black text-slate-900 dark:text-white">{isRoomlyCredit(c) ? `${naira(Number(c.value))} Roomly credit` : `${naira(Number(c.value))} food credit`}</p>
                       <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                        {locked ? `Held until ${dt(Number(c.validFromMs))} while results are checked. Then you have 24 hours.` : `Order before it expires: ${timeLeft(Number(c.expiresAtMs) - now)} left.`}
+                        {isRoomlyCredit(c) ? `${c.reason ? `${c.reason}. ` : ''}${c.noExpiry ? 'Never expires. Use it on any Outside Food or Canteen Items order.' : `${expiryText(c, now)}. Use it on Outside Food or Canteen Items.`}` : locked ? `Held until ${dt(Number(c.validFromMs))} while results are checked. Then you have 24 hours.` : `Order before it expires: ${timeLeft(Number(c.expiresAtMs) - now)} left.`}
                       </p>
                     </div>
                   );

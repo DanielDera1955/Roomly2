@@ -10,6 +10,8 @@ import { RULES_VERSION } from './season';
 import { gamerIdOf } from './hub.js';
 
 const HOUR = 3600000;
+/** A credit with no expiry runs out in the year 2100 */
+export const NO_EXPIRY_MS = 4102444800000;
 
 /** gamer id -> WhatsApp number */
 export async function loadPhones(): Promise<Map<string, string>> {
@@ -449,6 +451,52 @@ export async function issueCredit(week: any, gid: string, name: string, rank: nu
     value: Number(value),
     atMs: now,
   });
+}
+
+/** Does this phone number already have a Roomly account or order? (to catch a mistyped number before a credit is issued) */
+export async function phoneHasRoomlyHistory(phone: string): Promise<boolean> {
+  const p = normalizePhone(phone || '');
+  if (!p) return false;
+  try {
+    const snap = await getDoc(doc(db, 'phones', await phoneKey(p)));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+/** Roomly credit by hand (a missed item, a mistake, an event). days = 0 means it never expires. Works like a Games credit at checkout. */
+export async function issueAdminCredit(phone: string, value: number, reason: string, days: number) {
+  const p = normalizePhone(phone || '');
+  const amount = Math.round(Number(value));
+  if (!p) throw new Error('Enter a valid phone number.');
+  if (!Number.isFinite(amount) || amount < 50 || amount > 20000) throw new Error('Enter an amount between ₦50 and ₦20,000.');
+  const d = Math.round(Number(days) || 0);
+  if (d < 0 || d > 3650) throw new Error('Days valid must be 0 (no expiry) or up to 3650.');
+  const pk = await phoneKey(p);
+  const now = Date.now();
+  const id = `admin_${now}_${Math.random().toString(36).slice(2, 6)}`;
+  await setDoc(doc(db, 'credits', id), {
+    pk,
+    gid: '',
+    name: '',
+    game: '',
+    weekKey: '',
+    seasonId: '',
+    kind: 'admin',
+    reason: String(reason || 'Roomly credit').trim().slice(0, 120),
+    rank: 0,
+    value: amount,
+    issuedAtMs: now,
+    validFromMs: now,
+    expiresAtMs: d > 0 ? now + d * 24 * HOUR : NO_EXPIRY_MS,
+    noExpiry: d === 0,
+    status: 'active',
+    usedOrderId: '',
+    usedAtMs: 0,
+    manual: true,
+  });
+  await setDoc(doc(db, 'creditIndex', pk), { ids: arrayUnion(id) }, { merge: true });
+  return id;
 }
 
 /** Put every registered player on the season. Their own games decide which tables they appear in.
