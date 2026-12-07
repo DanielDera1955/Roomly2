@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { getDaySummaries, getRequestsRange, getSettlementsRange, getProductsFresh, isOverdue, getCustomerNames } from '../api.js';
+import { getDaySummaries, getRequestsRange, getSettlementsRange, getProductsFresh, isOverdue, getCustomerNames, getCreditsRange } from '../api.js';
 import { storeOfSource, STORE_LABEL, StoreKey, SETTLE_BY_HOUR } from '../config';
 
 type Range = 1 | 7 | 30;
@@ -14,15 +14,31 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Add up the chosen stores across days */
 function aggregate(days: any[], sel: Sel) {
-  const t: any = { placed: 0, unpaid: 0, completed: 0, sales: 0, earnings: 0, late: 0, firstTime: 0, products: {}, categories: {}, hours: {}, hostels: {}, batches: {}, customers: {}, oos: {}, team: {}, weekdays: {}, byStore: {} };
+  const t: any = { placed: 0, unpaid: 0, completed: 0, sales: 0, earnings: 0, late: 0, firstTime: 0, products: {}, categories: {}, hours: {}, hostels: {}, batches: {}, customers: {}, oos: {}, team: {}, weekdays: {}, byStore: {}, v2: { days: 0, from: '', newCust: 0, repeatPhones: {}, completed: 0, tracked: 0, trackedBatch: 0, deliveryPaid: 0, deliveryWaived: 0, transport: 0, trackedMargin: 0, trackedDelivery: 0, trackedRefunds: 0, trackedCredits: 0, realProfit: 0, refundCount: 0, refundTotal: 0, refundReasons: {}, creditUsed: 0 } };
   const addMap = (into: any, from: any) => Object.entries(from || {}).forEach(([k, v]: any) => (into[k] = (into[k] || 0) + v));
   for (const d of days) {
     const wd = new Date(d.date + 'T00:00:00').getDay();
+    // Real profit tracking: only days saved after the update carry these numbers (older days stay exactly as they were)
+    const isV2 = Number(d.v) >= 2;
+    if (isV2) {
+      t.v2.days++;
+      if (!t.v2.from || d.date < t.v2.from) t.v2.from = d.date;
+    }
     for (const k of STORES) {
       if (sel !== 'all' && sel !== k) continue;
       const s = d.stores?.[k];
       if (!s) continue;
       ['placed', 'unpaid', 'completed', 'sales', 'earnings', 'late', 'firstTime'].forEach((f) => (t[f] += s[f] || 0));
+      if (isV2) {
+        ['newCust', 'tracked', 'trackedBatch', 'deliveryPaid', 'deliveryWaived', 'transport', 'trackedMargin', 'trackedDelivery', 'trackedRefunds', 'trackedCredits', 'realProfit', 'refundCount', 'refundTotal', 'creditUsed'].forEach((f) => (t.v2[f] += s[f] || 0));
+        t.v2.completed += s.v2completed || 0;
+        addMap(t.v2.repeatPhones, s.repeatPhones);
+        Object.entries(s.refundReasons || {}).forEach(([key, r]: any) => {
+          const c = (t.v2.refundReasons[key] = t.v2.refundReasons[key] || { n: 0, amt: 0 });
+          c.n += r.n || 0;
+          c.amt += r.amt || 0;
+        });
+      }
       const bs = (t.byStore[k] = t.byStore[k] || { sales: 0, earnings: 0, completed: 0 });
       bs.sales += s.sales || 0;
       bs.earnings += s.earnings || 0;
@@ -101,7 +117,7 @@ const Bars: React.FC<{ rows: [string, number, string][]; color?: string; empty?:
 const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 
 // The Dashboard's numbers cost many reads, so each range is kept for 5 minutes (the header Refresh button clears it)
-const insightsCache = new Map<number, { at: number; data: [any[], any[], any[], any[]] }>();
+const insightsCache = new Map<number, { at: number; data: [any[], any[], any[], any[], any] }>();
 export function clearInsightsCache() {
   insightsCache.clear();
 }
@@ -114,6 +130,7 @@ export const AdminInsights: React.FC = () => {
   const [requests, setRequests] = useState<any[]>([]);
   const [settlements, setSettlements] = useState<any[]>([]);
   const [catalog, setCatalog] = useState<any[]>([]);
+  const [credits, setCredits] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   const today = new Date();
@@ -128,25 +145,28 @@ export const AdminInsights: React.FC = () => {
     let alive = true;
     const hit = insightsCache.get(range);
     if (hit && Date.now() - hit.at < 5 * 60000) {
-      const [d, r, s, p] = hit.data;
+      const [d, r, s, p, cr] = hit.data;
       setDays(d);
       setRequests(r);
       setSettlements(s);
       setCatalog(p);
+      setCredits(cr);
       setLoading(false);
       return () => {
         alive = false;
       };
     }
     setLoading(true);
-    Promise.all([getDaySummaries(ymd(prevStart), to), getRequestsRange(from, to), getSettlementsRange(from, to), getProductsFresh()]).then(
-      ([d, r, s, p]) => {
+    const fromMs = new Date(from + 'T00:00:00').getTime();
+    Promise.all([getDaySummaries(ymd(prevStart), to), getRequestsRange(from, to), getSettlementsRange(from, to), getProductsFresh(), getCreditsRange(fromMs, Date.now())]).then(
+      ([d, r, s, p, cr]) => {
         if (!alive) return;
-        insightsCache.set(range, { at: Date.now(), data: [d, r, s, p] });
+        insightsCache.set(range, { at: Date.now(), data: [d, r, s, p, cr] });
         setDays(d);
         setRequests(r);
         setSettlements(s);
         setCatalog(p);
+        setCredits(cr);
         setLoading(false);
       }
     );
@@ -197,6 +217,21 @@ export const AdminInsights: React.FC = () => {
   const teamNames = Array.from(new Set([...Object.keys(now.team), ...Object.keys(teamExtra)]));
 
   const hours = (Object.entries(now.hours) as [string, number][]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // Real profit and leaks (tracked from the update; older days are left as they were)
+  const v2 = now.v2;
+  const v2Repeat = Object.keys(v2.repeatPhones).length;
+  const refundRows = (Object.entries(v2.refundReasons) as [string, any][]).sort((a, b) => b[1].amt - a[1].amt);
+  const creditsIssued: any[] = (credits?.issued || []).filter((c: any) => c.kind === 'admin');
+  const gamesCredits: any[] = (credits?.issued || []).filter((c: any) => c.kind !== 'admin');
+  const creditReasons: Record<string, { n: number; amt: number }> = {};
+  creditsIssued.forEach((c) => {
+    const k = c.reason || 'No reason';
+    const e = (creditReasons[k] = creditReasons[k] || { n: 0, amt: 0 });
+    e.n++;
+    e.amt += c.value;
+  });
+  const creditsIssuedTotal = creditsIssued.reduce((t: number, c: any) => t + c.value, 0);
+  const fromLabel = v2.from ? new Date(v2.from + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
   const rangeLabel = range === 1 ? 'today' : `the last ${range} days`;
 
   return (
@@ -250,6 +285,75 @@ export const AdminInsights: React.FC = () => {
               </>
             )}
             <p className="text-[10px] text-slate-400">Trend arrows compare with the {range === 1 ? 'day' : `${range} days`} before. Earnings are estimated where a product has no cost price.</p>
+          </div>
+
+
+          {/* 1b. Real profit, delivery, refunds and credits (tracked from the update) */}
+          <div className={card}>
+            <p className={title}>Real profit{fromLabel ? ` (tracked from ${fromLabel})` : ''}</p>
+            {v2.days === 0 ? (
+              <p className="text-[11px] text-slate-500">Nothing tracked in this period yet. Enter the transport on each outside order in Orders and the real profit shows here from the next order on.</p>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                    <span className="block text-[10px] font-bold uppercase text-slate-500">Real profit</span>
+                    <span className={`block text-base font-extrabold ${v2.realProfit < 0 ? 'text-rose-600' : 'text-slate-900 dark:text-white'}`}>{naira(v2.realProfit)}</span>
+                    <span className="block text-[10px] text-slate-400">tracked orders only</span>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                    <span className="block text-[10px] font-bold uppercase text-slate-500">Tracked orders</span>
+                    <span className="block text-base font-extrabold text-slate-900 dark:text-white">
+                      {v2.tracked} of {v2.completed}
+                    </span>
+                    <span className="block text-[10px] text-slate-400">{v2.tracked ? `${naira(v2.realProfit / v2.tracked)} per order` : 'enter transport to track'}</span>
+                  </div>
+                </div>
+                {v2.tracked > 0 && (
+                  <div className="text-[11px] space-y-1">
+                    <div className="flex justify-between"><span className="text-slate-500">Item margin</span><span className="font-bold">{naira(v2.trackedMargin)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Delivery students paid</span><span className="font-bold">+ {naira(v2.trackedDelivery)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Transport paid ({v2.trackedBatch} followed a batch)</span><span className="font-bold">- {naira(v2.transport)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Refunds on these orders</span><span className="font-bold">- {naira(v2.trackedRefunds)}</span></div>
+                    <div className="flex justify-between"><span className="text-slate-500">Credits used on these orders</span><span className="font-bold">- {naira(v2.trackedCredits)}</span></div>
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-400">
+                  Delivery fees students did not pay (free first delivery) count as ₦0 here. They were ₦{Math.round(v2.deliveryWaived).toLocaleString()} in this period. Real profit counts only orders where the transport was entered, so enter it on every outside order.
+                </p>
+
+                <p className="text-[11px] font-bold text-slate-500 pt-1">New and repeat customers</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                    <span className="block text-[10px] font-bold uppercase text-slate-500">New customers</span>
+                    <span className="block text-base font-extrabold">{v2.newCust}</span>
+                    <span className="block text-[10px] text-slate-400">first order</span>
+                  </div>
+                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                    <span className="block text-[10px] font-bold uppercase text-slate-500">Repeat customers</span>
+                    <span className="block text-base font-extrabold">{v2Repeat}</span>
+                    <span className="block text-[10px] text-slate-400">ordered again</span>
+                  </div>
+                </div>
+
+                <p className="text-[11px] font-bold text-slate-500 pt-1">
+                  Refunds: {v2.refundCount} ({naira(v2.refundTotal)})
+                </p>
+                <Bars rows={refundRows.map(([k, r]) => [k, r.amt, `${naira(r.amt)} · ${r.n}`])} color="bg-rose-500" empty="No refunds in this period." />
+              </>
+            )}
+
+            <p className="text-[11px] font-bold text-slate-500 pt-1">
+              Credits given by hand: {creditsIssued.length} ({naira(creditsIssuedTotal)})
+            </p>
+            <Bars
+              rows={(Object.entries(creditReasons) as [string, { n: number; amt: number }][]).sort((a, b) => b[1].amt - a[1].amt).map(([k, r]) => [k, r.amt, `${naira(r.amt)} · ${r.n}`])}
+              color="bg-amber-500"
+              empty="No credits given by hand in this period."
+            />
+            <p className="text-[10px] text-slate-400">
+              Games rewards issued: {gamesCredits.length}. Used in this period: {naira(credits?.usedValue || 0)}. Still unused: {naira(credits?.outstanding || 0)} ({credits?.outstandingCount || 0}), which costs you only when the customer uses it.
+            </p>
           </div>
 
           {/* 2. Products */}

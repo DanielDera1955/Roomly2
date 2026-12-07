@@ -71,6 +71,8 @@ export interface OrderRecord {
   packPhotoBy?: string;
   /** When there is no package photo: how the packed order is marked, so the student can spot it at the gate */
   packMark?: 'phone' | 'name';
+  /** What delivery really cost Roomly on this order (admin entered): amount paid, or batch = it followed a batch paid once */
+  transport?: { amount: number; batch: boolean; at: string; by?: string };
   phone: string;
   name: string;
   area: string;

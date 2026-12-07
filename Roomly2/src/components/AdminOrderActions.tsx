@@ -15,6 +15,7 @@ import {
   roomlyPayoutOf,
   waNumber,
   recordRefund,
+  setOrderTransport,
   vendorBreakdownOf,
 } from '../api.js';
 import { OrderRecord, gateEndMsOf } from '../types';
@@ -142,6 +143,67 @@ const RefundRow: React.FC<{ o: OrderRecord }> = ({ o }) => {
           </button>
         </div>
       )}
+    </div>
+  );
+};
+
+
+/** What the delivery of this order cost Roomly: the transport paid, or "followed a batch" (paid once for the whole batch). Feeds the Dashboard's real profit. */
+const TransportRow: React.FC<{ o: OrderRecord }> = ({ o }) => {
+  const rec = (o as any).transport as { amount: number; batch: boolean } | undefined;
+  const [editing, setEditing] = useState(false);
+  const [amt, setAmt] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async (batch: boolean) => {
+    if (!batch && amt.trim() === '') return void window.alert('Enter the transport you paid for this order, or tap "Followed a batch".');
+    setBusy(true);
+    try {
+      await setOrderTransport(o.id, Number(amt) || 0, batch);
+      setEditing(false);
+      setAmt('');
+    } catch (e: any) {
+      window.alert(e?.message || 'Could not save the transport.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (rec && !editing) {
+    return (
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="font-bold text-emerald-700 dark:text-emerald-300">{rec.batch ? 'Transport: followed a batch (₦0)' : `Transport paid ${naira(rec.amount)}`}</span>
+        <button type="button" onClick={() => setEditing(true)} className="text-slate-500 underline cursor-pointer shrink-0">
+          Change
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-1.5 text-[11px]">
+      <p className={rec ? 'text-slate-500' : 'font-bold text-amber-600 dark:text-amber-400'}>
+        {rec ? 'Change the transport for this order' : 'Transport not recorded yet (the Dashboard cannot count real profit for this order)'}
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <input
+          type="number"
+          inputMode="numeric"
+          value={amt}
+          onChange={(e) => setAmt(e.target.value)}
+          className={`${refundField} !w-28`}
+          placeholder="Transport ₦"
+          aria-label="Transport paid for this order in naira"
+        />
+        <button type="button" disabled={busy} onClick={() => save(false)} className={primary}>
+          {busy ? 'Saving...' : 'Save transport'}
+        </button>
+        <button type="button" disabled={busy} onClick={() => save(true)} className={plain}>
+          Followed a batch
+        </button>
+        {rec && (
+          <button type="button" disabled={busy} onClick={() => setEditing(false)} className="text-slate-500 underline cursor-pointer">
+            Cancel
+          </button>
+        )}
+      </div>
     </div>
   );
 };
@@ -426,6 +488,7 @@ export const AdminOrderActions: React.FC<{ o: OrderRecord }> = ({ o }) => {
         </div>
       )}
       {!storePhone && !done && <p className="text-[11px] text-slate-500">No store on this order yet: WhatsApp opens without a contact, so pick the store yourself.</p>}
+      <TransportRow o={o} />
       <RefundRow o={o} />
     </div>
   );

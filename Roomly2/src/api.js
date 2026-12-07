@@ -2348,6 +2348,8 @@ export async function freeDeliveryCheck(pk, known) {
   const marker = String((known && known.freeDeliveryOrderId) || '');
   if (!FREE_FIRST_DELIVERY_ON) return { eligible: false, marker };
   if (!known) return { eligible: true, marker: '' };
+  // A number that ordered before free first delivery existed has no marker field at all (a given-back one keeps an empty marker)
+  if (Number(known.ordersCount || 0) > 0 && known.freeDeliveryOrderId === undefined) return { eligible: false, marker };
   if (Number(known.deliveredCount || 0) > 0) return { eligible: false, marker };
   if (!marker) return { eligible: true, marker: '' };
   try {
@@ -3067,6 +3069,31 @@ export async function setPackMark(orderId, mark) {
   if (!updated) throw new Error('Order not found.');
   logActivity('order', `marked ${orderLabel(updated)} as packed with the student's ${mark === 'phone' ? 'phone number' : 'name'}`, orderId);
   return mark;
+}
+
+/**
+ * Admin: what the delivery of this order really cost Roomly, so the Dashboard's real profit is right.
+ * amount = transport paid for this order (naira); batch = true when it travelled with other orders in a batch
+ * whose transport was paid once (counts as ₦0 here). Can be changed later.
+ * @returns {Promise<any>}
+ */
+export async function setOrderTransport(orderId, amount, batch = false) {
+  const amt = Math.max(0, Math.round(Number(amount) || 0));
+  if (!batch && !Number.isFinite(Number(amount))) throw new Error('Enter the transport you paid, or choose Followed a batch.');
+  if (amt > 20000) throw new Error('That transport amount looks too high. Check it.');
+  const at = new Date().toISOString();
+  const updated = await patchOrder(orderId, (o) => {
+    o.transport = { amount: batch ? 0 : amt, batch: Boolean(batch), at, by: 'Roomly admin' };
+    o.history.push({
+      status: o.status,
+      timestamp: at,
+      note: batch ? 'Transport: followed a batch.' : `Transport paid: ${naira(amt)}.`,
+      updatedBy: 'Roomly',
+    });
+  });
+  if (!updated) throw new Error('Order not found.');
+  logActivity('money', batch ? `marked ${orderLabel(updated)} as following a batch (transport ₦0)` : `recorded ${naira(amt)} transport on ${orderLabel(updated)}`, orderId);
+  return updated.transport;
 }
 
 /**
@@ -4505,6 +4532,24 @@ const emptyStore = () => ({
   customers: {},
   oos: {},
   team: {},
+  // v2 (real profit tracking): only days saved with v: 2 carry these
+  newCust: 0,
+  repeatPhones: {},
+  v2completed: 0,
+  tracked: 0,
+  trackedBatch: 0,
+  deliveryPaid: 0,
+  deliveryWaived: 0,
+  transport: 0,
+  trackedMargin: 0,
+  trackedDelivery: 0,
+  trackedRefunds: 0,
+  trackedCredits: 0,
+  realProfit: 0,
+  refundCount: 0,
+  refundTotal: 0,
+  refundReasons: {},
+  creditUsed: 0,
 });
 
 /** Your earnings on one completed order, and per product line (estimated where no cost price is set) */
@@ -4525,19 +4570,31 @@ function orderMoney(o, products) {
   const exp = Boolean(o.express && o.express.status === 'accepted');
   const insideEarn = isOldPayOrder(o) ? (margin + (o.deliveryFee || 0)) * (1 - RUNNER_SHARE) : margin + (exp ? EXPRESS_ROOMLY_SHARE : 0);
   const earnings = store === 'inside' ? insideEarn : margin + (o.cart === store ? OP_OWE_PER_CART : OP_OWE_PER_CART / 2);
-  return { store, earnings, lines };
+  return { store, earnings, margin, lines };
 }
 
 /** Pure: turn a list of orders into per-day summaries. Exported so the maths can be tested. */
 export function summarizeOrders(orders, products) {
   const days = {};
   for (const o of orders) {
-    if (!o || !o.createdAt || o.status === 'Cancelled') continue;
+    if (!o || !o.createdAt) continue;
     const d = new Date(o.createdAt);
     const day = ymdOf(d);
-    const s = (days[day] = days[day] || { date: day, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } });
-    const { store, earnings, lines } = orderMoney(o, products);
+    const s = (days[day] = days[day] || { date: day, v: 2, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } });
+    const { store, earnings, margin, lines } = orderMoney(o, products);
     const t = s.stores[store];
+    // Refunds and why (counted even when the order was cancelled by the refund)
+    const refundList = Array.isArray(o.refunds) ? o.refunds : [];
+    for (const r of refundList) {
+      const amt = Number(r.amount) || 0;
+      t.refundCount++;
+      t.refundTotal += amt;
+      const rk = String(r.category || r.reason || 'No reason').replace(/[.#$/\[\]]/g, '_').slice(0, 40) || 'No reason';
+      const rr = (t.refundReasons[rk] = t.refundReasons[rk] || { n: 0, amt: 0 });
+      rr.n++;
+      rr.amt += amt;
+    }
+    if (o.status === 'Cancelled') continue;
     t.placed++;
     if (o.paymentStatus === 'unpaid') {
       t.unpaid++;
@@ -4549,13 +4606,38 @@ export function summarizeOrders(orders, products) {
     t.hours[d.getHours()] = (t.hours[d.getHours()] || 0) + 1;
     if (o.area !== 'Custom' && o.building) t.hostels[o.building] = (t.hostels[o.building] || 0) + 1;
     t.customers[o.phone] = (t.customers[o.phone] || 0) + 1;
-    if (o.isFirstTimeCustomer) t.firstTime++;
+    if (o.isFirstTimeCustomer) {
+      t.firstTime++;
+      t.newCust++;
+    } else {
+      const pk = String(o.phone || '').replace(/[.#$/\[\]]/g, '_');
+      t.repeatPhones[pk] = (t.repeatPhones[pk] || 0) + 1;
+    }
     if (o.outOfStock) t.oos[o.outOfStock] = (t.oos[o.outOfStock] || 0) + 1;
     if (o.status !== 'Delivered') continue;
     // Completed: money, products, team
     t.completed++;
+    t.v2completed++;
     t.sales += o.totalAmount || 0;
     t.earnings += earnings;
+    // What the student really paid for delivery (a free first delivery is ₦0), and the credit used on this order
+    const delivPaid = Math.max(0, (o.deliveryFee || 0) - (o.deliveryDiscount || 0));
+    t.deliveryPaid += delivPaid;
+    t.deliveryWaived += o.deliveryDiscount || 0;
+    t.creditUsed += o.creditApplied || 0;
+    // Real profit: only orders where the transport was entered (or marked as following a batch)
+    if (o.transport && typeof o.transport === 'object') {
+      const tr = o.transport.batch ? 0 : Math.max(0, Number(o.transport.amount) || 0);
+      const refunded = refundList.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+      t.tracked++;
+      if (o.transport.batch) t.trackedBatch++;
+      t.transport += tr;
+      t.trackedMargin += margin;
+      t.trackedDelivery += delivPaid;
+      t.trackedRefunds += refunded;
+      t.trackedCredits += o.creditApplied || 0;
+      t.realProfit += margin + delivPaid - tr - refunded - (o.creditApplied || 0);
+    }
     for (const { i, m } of lines) {
       const key = String(i.productId || i.name).replace(/[.#$/\[\]]/g, '_');
       const p = products.find((x) => x.id === i.productId);
@@ -4618,7 +4700,7 @@ export async function getDaySummaries(from, to) {
     const products = (await readCatalog()).products || [];
     const counted = summarizeOrders(orders, products);
     for (const k of need) {
-      const sum = counted[k] || { date: k, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } };
+      const sum = counted[k] || { date: k, v: 2, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } };
       saved[k] = sum;
       if (k < liveDay) setDoc(doc(db, 'statsDaily', k), slim(sum)).catch((e) => console.error(e));
     }
@@ -4627,6 +4709,46 @@ export async function getDaySummaries(from, to) {
     .filter((k) => k >= from && k <= to)
     .sort()
     .map((k) => saved[k]);
+}
+
+/**
+ * Admin Dashboard: credits given in a period (with the reason), credits used in it, and what is still unused.
+ * @returns {Promise<{issued: any[], usedValue: number, outstanding: number, outstandingCount: number}>}
+ */
+export async function getCreditsRange(fromMs, toMs) {
+  const out = { issued: [], usedValue: 0, outstanding: 0, outstandingCount: 0 };
+  try {
+    const snap = await getDocs(query(collection(db, 'credits'), where('issuedAtMs', '>=', fromMs), where('issuedAtMs', '<=', toMs)));
+    snap.forEach((d) => {
+      const c = d.data();
+      out.issued.push({ value: Number(c.value) || 0, reason: String(c.reason || '').trim(), kind: c.kind || '', status: c.status || '' });
+    });
+  } catch (e) {
+    console.error(e);
+  }
+  try {
+    const snap = await getDocs(query(collection(db, 'credits'), where('status', '==', 'active')));
+    const nowMs = Date.now();
+    snap.forEach((d) => {
+      const c = d.data();
+      if (Number(c.expiresAtMs) > nowMs) {
+        out.outstanding += Number(c.value) || 0;
+        out.outstandingCount++;
+      }
+    });
+  } catch (e) {
+    console.error(e);
+  }
+  try {
+    const snap = await getDocs(query(collection(db, 'credits'), where('usedAtMs', '>=', fromMs), where('usedAtMs', '<=', toMs)));
+    snap.forEach((d) => {
+      const c = d.data();
+      if (c.status === 'used') out.usedValue += Number(c.value) || 0;
+    });
+  } catch (e) {
+    console.error(e);
+  }
+  return out;
 }
 
 /** Admin: phone -> name, from saved student profiles (one read per profile) */
