@@ -63,6 +63,7 @@ import { FloatingCartBar } from './components/FloatingCartBar';
 import { CartSheet } from './components/CartSheet';
 import { OrderTrackerModal } from './components/OrderTrackerModal';
 import { ArrivalBar } from './components/ArrivalBar';
+import { RankUpBar } from './components/RankUpBar';
 import { InstallBanner } from './components/InstallPrompt';
 import { OrderHistoryModal } from './components/OrderHistoryModal';
 import { RunnerPortal } from './components/RunnerPortal';
@@ -1419,6 +1420,7 @@ export default function App() {
 
         {/* An order has just arrived: red bar, ring, and a WhatsApp line for any issue */}
         {signedInCustomer && <ArrivalBar orders={screenOrders} />}
+        {signedInCustomer && <RankUpBar onOpenGames={(game?: string) => setGamesOpen({ game })} />}
 
         {/* Main Storefront Body */}
         <main className="px-3 py-4 space-y-4 flex-1">
