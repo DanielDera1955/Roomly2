@@ -1810,7 +1810,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
               : `Hi ${firstName(c.name)}, this is Roomly Caritas. Thanks for signing up. Food and items from Oye come to the school gate, and canteen items to your room at night. Need anything today?`;
           return (
             <div className="space-y-3">
-              <AdminGiveCredit />
+              <AdminGiveCredit customers={customers} />
               <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
                 {lists.map((l) => (
                   <button
