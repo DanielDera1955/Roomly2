@@ -62,6 +62,7 @@ import { RequestTab, RequestSide, RequestItemInput } from './components/RequestT
 import { FloatingCartBar } from './components/FloatingCartBar';
 import { CartSheet } from './components/CartSheet';
 import { OrderTrackerModal } from './components/OrderTrackerModal';
+import { ArrivalBar } from './components/ArrivalBar';
 import { InstallBanner } from './components/InstallPrompt';
 import { OrderHistoryModal } from './components/OrderHistoryModal';
 import { RunnerPortal } from './components/RunnerPortal';
@@ -1415,6 +1416,9 @@ export default function App() {
             </span>
           </div>
         )}
+
+        {/* An order has just arrived: red bar, ring, and a WhatsApp line for any issue */}
+        {signedInCustomer && <ArrivalBar orders={screenOrders} />}
 
         {/* Main Storefront Body */}
         <main className="px-3 py-4 space-y-4 flex-1">
