@@ -70,6 +70,7 @@ import {
 import { RaceBars } from './RaceBars';
 import { SeasonRulesCard, RewardIntro, GameRulesToggle, MainRulesDropdown, ChallengeTable, AnnouncementsCard, RulesBody, SpecialCard, WinnerCard, WeeklyBanner, SpecialStrip } from './SeasonGames';
 import { HistoryButton } from './GamesHistory';
+import { WeeklyWinnersButton, buildPastWeeks, type PastWeek } from './WeeklyHistory';
 import { ChallengesSection, GreenBadge } from './Challenges';
 import { subscribeChallenges, subscribeChallengeApps, viewChallenge, badgeCount, type Challenge, type ChallengeView } from '../challenges';
 
@@ -252,6 +253,12 @@ export const Gaming: React.FC<{ session: { name?: string; phone?: string; pin?: 
     return out;
   }, [gamers, matches, joins, weeklyWeeks, season?.id, adjusts]);
 
+  /** Finished weekly rewards of this season (this past week included), for the Weekly winners sheet */
+  const pastWeeks: PastWeek[] = useMemo(
+    () => (season ? buildPastWeeks({ weeks, gamers, matches, joins, rewardJoins, adjusts, config, seasonId: season.id, nowMs }) : []),
+    [season?.id, weeks, gamers, matches, joins, rewardJoins, adjusts, config, Math.floor(nowMs / 60000)]
+  );
+
   const [regGame, setRegGame] = useState('');
   const openRegister = () => {
     setRegGame('');
@@ -341,6 +348,7 @@ export const Gaming: React.FC<{ session: { name?: string; phone?: string; pin?: 
       ) : (
         <GamesHome
           me={me}
+          pastWeeks={pastWeeks}
           isCustomer={Boolean(session.phone && session.pin)}
           boards={boards}
           isOpen={isOpen}
@@ -437,7 +445,8 @@ const GamesHome: React.FC<{
   acceptedCount: Record<string, number>;
   qualAt: Record<string, number>;
   challengeBadges?: Record<string, number>;
-}> = ({ me, isCustomer = false, boards, isOpen, opensAt, nowMs, onPick, onRegister, season, upcoming, join, joinsCount, weeks, rewardJoins, config, mode, onMode, rewardBoards, counts, acceptedCount, qualAt, challengeBadges = {} }) => {
+  pastWeeks?: PastWeek[];
+}> = ({ pastWeeks = [], me, isCustomer = false, boards, isOpen, opensAt, nowMs, onPick, onRegister, season, upcoming, join, joinsCount, weeks, rewardJoins, config, mode, onMode, rewardBoards, counts, acceptedCount, qualAt, challengeBadges = {} }) => {
   const myGames = me ? GAMES.filter((g: { id: string }) => playsGame(me, g.id)) : [];
   const hasAccount = myGames.length > 0;
   const myBest = hasAccount
@@ -643,6 +652,7 @@ const GamesHome: React.FC<{
       )}
 
       <AnnouncementsCard config={config} nowMs={nowMs} />
+      <WeeklyWinnersButton weeks={pastWeeks} meId={me?.id} nowMs={nowMs} />
       <HistoryButton meId={me?.id} />
       <p className="text-center text-[10px] text-slate-400">Roomly is not affiliated with or endorsed by the makers of these games.</p>
     </>

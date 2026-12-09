@@ -3,6 +3,7 @@ import { GAMES, gameLabel, playsGame, subscribeGamers, timeAgo, waTo } from '../
 import { computeRows, matchCounts, weekPhase, creditState, rewardConfigFor, rewardSlots, rewardRegsFor, contestOf, specialSeries, isV2Week, CREDIT_HOURS } from '../boardCore.js';
 import { farmSignals, opponentsOf, STREAK_FLAG, STREAK_REMOVE } from '../farmSignals.js';
 import { AdminChallenges } from './AdminChallenges';
+import { PastRewards, buildPastWeeks } from './WeeklyHistory';
 import {
   subscribeSeasons,
   subscribeSeasonJoins,
@@ -1002,43 +1003,60 @@ const SpecialTab: React.FC<any> = ({ season, gamers, matches, adjusts, phones, c
 
 /** Schedule weekly rewards: the first start day (12:00AM Lagos) and how many weeks in a row */
 const ScheduleWeeks: React.FC<{ seasonId: string; config: any; weeks: any[] }> = ({ seasonId, config, weeks }) => {
-  const [game, setGame] = useState<string>(GAMES[0].id);
+  const [picked, setPicked] = useState<string[]>([GAMES[0].id]);
   const [date, setDate] = useState('');
   const [count, setCount] = useState('4');
-  const cfg = rewardConfigFor(config, game);
   const [pts, setPts] = useState('');
   const [value, setValue] = useState('');
   const [msg, setMsg] = useState('');
-  const upcoming = weeks.filter((w: any) => w.game === game && isV2Week(w) && Number(w.endMs) > Date.now()).length;
+  const [busy, setBusy] = useState(false);
+  const allOn = picked.length === GAMES.length;
+  const one = picked.length === 1 ? rewardConfigFor(config, picked[0]) : null;
+  const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  const upcoming = weeks.filter((w: any) => picked.includes(w.game) && isV2Week(w) && Number(w.endMs) > Date.now()).length;
+  const chip = (on: boolean) => `px-3 h-8 rounded-full text-xs font-bold cursor-pointer ${on ? 'bg-[#0e9f55] text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'}`;
+  const schedule = async () => {
+    const n = Number(count) || 1;
+    if (picked.length > 1) {
+      const per = Number(value) ? naira(Number(value)) : "each game's own credit value";
+      if (!window.confirm(`Schedule ${n} week${n === 1 ? '' : 's'} for ${picked.length} games?\n\nUp to ${picked.length * 3} players can win a credit each week (${per} each) if every game fills its top 3.`)) return;
+    }
+    setBusy(true);
+    const lines: string[] = [];
+    for (const gid of picked) {
+      const c = rewardConfigFor(config, gid);
+      try {
+        const made = await scheduleWeeks({ seasonId, game: gid, firstStartMs: lagosMs(date, '00:00'), count: n, minPoints: Number(pts) || c.minPoints, creditValue: Number(value) || c.creditValue });
+        lines.push(`${gameLabel(gid)}: ${made ? `${made} scheduled` : 'already existed'}`);
+      } catch (e: any) {
+        lines.push(`${gameLabel(gid)}: ${e?.message || 'could not schedule'}`);
+      }
+    }
+    setBusy(false);
+    setMsg(lines.join('. ') + '.');
+  };
   return (
     <div className="p-3 rounded-xl border border-slate-200 dark:border-slate-700 space-y-2">
       <p className="text-xs font-bold text-slate-900 dark:text-white">Schedule weekly rewards</p>
-      <p className="text-[11px] text-slate-500">Each week starts at 12:00AM Lagos and runs 7 days. Players need nothing extra: they are already in the league. {upcoming ? `${upcoming} upcoming for this game.` : ''}</p>
-      <select value={game} onChange={(e) => setGame(e.target.value)} className={input}>
+      <p className="text-[11px] text-slate-500">Each week starts at 12:00AM Lagos and runs 7 days. Players need nothing extra: they are already in the league. {upcoming ? `${upcoming} upcoming for the selected games.` : ''}</p>
+      <div className="flex flex-wrap gap-1.5">
+        <button type="button" onClick={() => setPicked(allOn ? [GAMES[0].id] : GAMES.map((g: { id: string }) => g.id))} className={chip(allOn)}>
+          All games
+        </button>
         {GAMES.map((g: { id: string; label: string }) => (
-          <option key={g.id} value={g.id}>{g.label}</option>
+          <button key={g.id} type="button" onClick={() => toggle(g.id)} className={chip(picked.includes(g.id))}>
+            {g.label}
+          </button>
         ))}
-      </select>
+      </div>
       <div className="grid grid-cols-2 gap-2">
         <label className="text-[10px] text-slate-500">First start day<input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={input} /></label>
         <label className="text-[10px] text-slate-500">Weeks in a row<input value={count} onChange={(e) => setCount(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={input} /></label>
-        <label className="text-[10px] text-slate-500">Minimum points<input value={pts} placeholder={String(cfg.minPoints)} onChange={(e) => setPts(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={input} /></label>
-        <label className="text-[10px] text-slate-500">Credit value<input value={value} placeholder={String(cfg.creditValue)} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={input} /></label>
+        <label className="text-[10px] text-slate-500">Minimum points<input value={pts} placeholder={one ? String(one.minPoints) : "each game's default"} onChange={(e) => setPts(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={input} /></label>
+        <label className="text-[10px] text-slate-500">Credit value<input value={value} placeholder={one ? String(one.creditValue) : "each game's default"} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} inputMode="numeric" className={input} /></label>
       </div>
-      <button
-        type="button"
-        disabled={!date}
-        onClick={async () => {
-          try {
-            const n = await scheduleWeeks({ seasonId, game, firstStartMs: lagosMs(date, '00:00'), count: Number(count) || 1, minPoints: Number(pts) || cfg.minPoints, creditValue: Number(value) || cfg.creditValue });
-            setMsg(n ? `${n} week${n === 1 ? '' : 's'} scheduled.` : 'Those weeks already exist.');
-          } catch (e: any) {
-            setMsg(e?.message || 'Could not schedule.');
-          }
-        }}
-        className={`${btn} bg-[#0e9f55] text-white`}
-      >
-        Schedule
+      <button type="button" disabled={!date || picked.length === 0 || busy} onClick={schedule} className={`${btn} bg-[#0e9f55] text-white`}>
+        {busy ? 'Scheduling...' : picked.length > 1 ? `Schedule for ${picked.length} games` : 'Schedule'}
       </button>
       {msg && <p className="text-[11px] text-slate-500">{msg}</p>}
     </div>
@@ -1051,7 +1069,12 @@ const WeeksTab: React.FC<any> = ({ season, gamers, matches, joins, weeks, reward
   const week = list.find((w: any) => w.id === weekId) || list[0] || null;
   const nowMs = Date.now();
   const schedule = <ScheduleWeeks seasonId={season.id} config={config} weeks={weeks} />;
-  if (!week) return <div className="space-y-3">{schedule}<p className="text-xs text-slate-400">No weekly rewards scheduled yet. Schedule the first one above.</p></div>;
+  const past = useMemo(
+    () => buildPastWeeks({ weeks, gamers, matches, joins, rewardJoins, adjusts, config, seasonId: season.id, nowMs: Date.now() }),
+    [weeks, gamers, matches, joins, rewardJoins, adjusts, config, season.id, Math.floor(Date.now() / 60000)]
+  );
+  const pastRewards = <PastRewards weeks={past} credits={credits} nowMs={nowMs} />;
+  if (!week) return <div className="space-y-3">{schedule}{pastRewards}<p className="text-xs text-slate-400">No weekly rewards scheduled yet. Schedule the first one above.</p></div>;
 
   // New weeks (v 2) count league matches inside the week. Old weeks keep their own registration and reward matches.
   const v2 = isV2Week(week);
@@ -1079,6 +1102,7 @@ const WeeksTab: React.FC<any> = ({ season, gamers, matches, joins, weeks, reward
   return (
     <div className="space-y-3">
       {schedule}
+      {pastRewards}
       <select value={week.id} onChange={(e) => setWeekId(e.target.value)} className={input}>
         {list.map((w: any) => (
           <option key={w.id} value={w.id}>
