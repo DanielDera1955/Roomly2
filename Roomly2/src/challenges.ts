@@ -6,8 +6,9 @@
 import { collection, doc, getDoc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot, arrayUnion } from 'firebase/firestore';
 import { hubDb, hubUid, gameLabel, GAMES } from './hub.js';
 import { db } from './firebase.ts';
-import { matchCounts, matchRecorded, winnerOf, contestOf, AUTO_CONFIRM_HOURS, CREDIT_HOURS } from './boardCore.js';
+import { matchCounts, matchRecorded, winnerOf, contestOf, AUTO_CONFIRM_HOURS, creditExpiryMs } from './boardCore.js';
 import { normalizePhone, phoneKey } from './api.js';
+import { semesterEndFor } from './credits';
 
 const HOUR = 3600000;
 const DAY = 86400000;
@@ -495,13 +496,14 @@ export async function unvoidFromChallenge(app: any, matchId: string) {
 export async function voidMatch(matchId: string) {
   await updateDoc(doc(db, 'matches', matchId), { status: 'void', voidedAtMs: Date.now() });
 }
-/** Credit for a challenge prize. Only Roomly issues it, after the review. Opens now and lasts 48 hours. */
+/** Credit for a challenge prize. Only Roomly issues it, after the review. Opens now and lasts until the end of the semester. */
 export async function issueChallengeCredit(c: Challenge, app: any, phone: string) {
   const p = normalizePhone(phone || '');
   if (!p) throw new Error('No phone number saved for this player.');
   const pk = await phoneKey(p);
   const now = Date.now();
   const id = `${c.id}_${app.gid}_m${now}`;
+  const expiresAtMs = creditExpiryMs(now, await semesterEndFor(c.seasonId));
   await setDoc(doc(db, 'credits', id), {
     pk,
     gid: app.gid,
@@ -515,7 +517,7 @@ export async function issueChallengeCredit(c: Challenge, app: any, phone: string
     value: Number(c.prize),
     issuedAtMs: now,
     validFromMs: now,
-    expiresAtMs: now + CREDIT_HOURS * HOUR,
+    expiresAtMs,
     status: 'active',
     usedOrderId: '',
     usedAtMs: 0,

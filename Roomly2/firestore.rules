@@ -858,6 +858,36 @@ service cloud.firestore {
             && get(/databases/$(database)/documents/orders/$(resource.data.usedOrderId)).data.paymentStatus == 'unpaid');
     }
 
+    // ---------- invite friends ----------
+    // refOwners/{hash of phone}: a student's own invite code. Only that phone can work out the id. Made once, never changed.
+    match /refOwners/{pk} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['code', 'createdMs'])
+                    && request.resource.data.code is string
+                    && request.resource.data.code.matches('^[A-Z2-9]{6,8}$');
+      allow update, delete: if isAdmin();
+    }
+    // refJoins/{hash of the friend's phone}: a new account that came through an invite link. One per friend, ever.
+    // Only staff can move it from 'signed' to 'paid' (when the friend's first order is delivered), so nobody counts their own.
+    match /refJoins/{pk} {
+      allow get: if true;
+      allow list: if isAdmin();
+      allow create: if request.resource.data.keys().hasOnly(['code', 'status', 'joinedMs', 'orderId', 'paidMs'])
+                    && request.resource.data.status == 'signed'
+                    && request.resource.data.paidMs == 0
+                    && request.resource.data.code is string
+                    && request.resource.data.code.matches('^[A-Z2-9]{6,8}$');
+      allow update: if (isAdmin() || hasStaffDoc())
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'orderId', 'paidMs']);
+      allow delete: if isAdmin();
+    }
+    // Written by api/referral.js when someone reaches the target. Only the admin reads it.
+    match /referralRewards/{id} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
     // Tournaments: only the admin creates and runs them. Entry id = player id.
     match /tournaments/{tid} {
       allow read: if true;

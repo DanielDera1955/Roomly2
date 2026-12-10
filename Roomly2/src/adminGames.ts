@@ -5,7 +5,8 @@
 import { collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, query, where, limit, arrayUnion, writeBatch } from 'firebase/firestore';
 import { db } from './firebase.ts';
 import { phoneKey, normalizePhone } from './api.js';
-import { CREDIT_HOURS, matchCounts, WEEK_MS, weekKeyOf } from './boardCore.js';
+import { creditExpiryMs, matchCounts, WEEK_MS, weekKeyOf } from './boardCore.js';
+import { semesterEndFor } from './credits';
 import { RULES_VERSION } from './season';
 import { gamerIdOf } from './hub.js';
 
@@ -414,7 +415,7 @@ export async function adjustPoints(a: { seasonId: string; weekKey: string; game:
 export async function voidCredit(id: string) {
   await updateDoc(doc(db, 'credits', id), { status: 'void', voidedAtMs: Date.now() });
 }
-/** Give a player a fresh credit for a week (after a settlement). It opens now, because the results are already settled, and lasts 48 hours. Also writes the public winner line for the game page. */
+/** Give a player a fresh credit for a week (after a settlement). It opens now, because the results are already settled, and lasts until the end of the semester. Also writes the public winner line for the game page. */
 export async function issueCredit(week: any, gid: string, name: string, rank: number, phone: string, value: number) {
   const p = normalizePhone(phone || '');
   if (!p) throw new Error('No phone number saved for this player.');
@@ -422,6 +423,7 @@ export async function issueCredit(week: any, gid: string, name: string, rank: nu
   const now = Date.now();
   const validFromMs = now;
   const id = `${week.id}_${gid}_m${now}`;
+  const expiresAtMs = creditExpiryMs(validFromMs, await semesterEndFor(week.seasonId));
   await setDoc(doc(db, 'credits', id), {
     pk,
     gid,
@@ -433,7 +435,7 @@ export async function issueCredit(week: any, gid: string, name: string, rank: nu
     value: Number(value),
     issuedAtMs: now,
     validFromMs,
-    expiresAtMs: validFromMs + CREDIT_HOURS * HOUR,
+    expiresAtMs,
     status: 'active',
     usedOrderId: '',
     usedAtMs: 0,
@@ -634,13 +636,14 @@ export async function reopenSpecial(event: any) {
 export async function removeWinnerLine(id: string) {
   await deleteDoc(doc(db, 'gameWinners', id));
 }
-/** Credit for a Special 1v1 prize. Only the admin issues it, after checking the matches. Opens now and lasts 48 hours. */
+/** Credit for a Special 1v1 prize. Only the admin issues it, after checking the matches. Opens now and lasts until the end of the semester. */
 export async function issueSpecialCredit(event: any, gid: string, name: string, phone: string, value: number, reason: string) {
   const p = normalizePhone(phone || '');
   if (!p) throw new Error('No phone number saved for this player.');
   const pk = await phoneKey(p);
   const now = Date.now();
   const id = `${event.id}_${gid}_m${now}`;
+  const expiresAtMs = creditExpiryMs(now, await semesterEndFor(event.seasonId));
   await setDoc(doc(db, 'credits', id), {
     pk,
     gid,
@@ -654,7 +657,7 @@ export async function issueSpecialCredit(event: any, gid: string, name: string, 
     value: Number(value),
     issuedAtMs: now,
     validFromMs: now,
-    expiresAtMs: now + CREDIT_HOURS * HOUR,
+    expiresAtMs,
     status: 'active',
     usedOrderId: '',
     usedAtMs: 0,

@@ -10,6 +10,8 @@
  */
 
 import { getRef, getHeardFrom, getHeardName } from './tracking.js';
+import { creditWorksOn } from './boardCore.js';
+import { attachInvite, markReferralPaid, unmarkReferralPaid } from './referralCore.js';
 import { orderStageOf } from './types.ts';
 import {
   INITIAL_PRODUCTS,
@@ -532,7 +534,15 @@ export async function recordRefund(orderId, amount, reason, cancel = false, meta
     }
   });
   if (updated) logActivity('money', `refunded ${naira(amt)} on ${orderLabel(updated)}${cancel ? ' and cancelled it' : ''}`, orderId);
-  // A Games credit order refunded because it was late or failed: give the credit back with a fresh 24 hours
+  // The order that counted for an invite was refunded as late or failed (or cancelled): the friend goes back to signed up
+  if (updated && (cancel || /late|fail|not deliver|never/i.test(`${category} ${reason}`))) {
+    try {
+      await unmarkReferralPaid(db, await phoneKey(updated.phone), orderId);
+    } catch (e) {
+      console.error('Could not update the referral', e);
+    }
+  }
+  // A credit order refunded because it was late or failed: give the credit back (at least 24 hours left, or the semester end if later)
   if (updated && updated.creditId && !updated.creditRestoredAt && (cancel || /late|fail|not deliver|never/i.test(`${category} ${reason}`))) {
     try {
       const cref = doc(db, 'credits', updated.creditId);
@@ -542,7 +552,7 @@ export async function recordRefund(orderId, amount, reason, cancel = false, meta
         await updateDoc(cref, {
           status: 'active',
           validFromMs: nowMs,
-          expiresAtMs: nowMs + 24 * 3600000,
+          expiresAtMs: Math.max(Number(cs.data().expiresAtMs) || 0, nowMs + 24 * 3600000),
           usedOrderId: '',
           usedAtMs: 0,
           releaseAfterMs: 0,
@@ -551,7 +561,7 @@ export async function recordRefund(orderId, amount, reason, cancel = false, meta
         });
         await patchOrder(orderId, (o) => {
           o.creditRestoredAt = at;
-          o.history.push({ status: o.status, timestamp: at, note: 'The Games credit on this order was restored for 24 hours.', updatedBy: 'Roomly' });
+          o.history.push({ status: o.status, timestamp: at, note: 'The credit on this order was restored.', updatedBy: 'Roomly' });
         });
         logActivity('money', `restored the Games credit on ${orderLabel(updated)}`, orderId);
       }
@@ -2430,14 +2440,15 @@ export async function createOrder(orderPayload) {
     if (lateFood && !foodLateAvailable(opt)) throw new Error('Late orders for this batch have closed. Please refresh the page and choose the next batch.');
   }
   const deliveryFee = isExpress ? EXPRESS_FEE : deliveryFeeFor(subtotal, hasOutside, (orderPayload.items || []).some((i) => isBagOfWater(i.name)), lateFood);
-  // A Games credit: a fixed amount off the items (never the delivery), only on Outside Food and Canteen Items.
+  // A credit: a fixed amount off the items (never the delivery). Reward credits (Games, referral) work on Outside Food and
+  // Outside Store items; Roomly credits (given by hand, like a refund for a missing item) work on every cart.
   // The credit is marked used in the same save as the order; the security rules check it again.
   let creditApplied = 0;
   let creditRef = null;
   let creditValue = 0;
   const askedCredit = orderPayload.credit && orderPayload.credit.id ? String(orderPayload.credit.id) : '';
   if (askedCredit) {
-    if (!['inside', 'food'].includes(cart) || isExpress || !collectsAsRoomly(cart)) throw new Error('A credit works on Outside Food and Canteen Items only.');
+    if (!cart || isExpress || !collectsAsRoomly(cart)) throw new Error('A credit cannot be used on this order.');
     creditRef = doc(db, 'credits', askedCredit);
     const cs = await getDoc(creditRef);
     const cd = cs.exists() ? cs.data() : null;
@@ -2445,6 +2456,7 @@ export async function createOrder(orderPayload) {
     if (!cd || cd.pk !== pk || cd.status !== 'active' || nowMs < Number(cd.validFromMs) || nowMs >= Number(cd.expiresAtMs)) {
       throw new Error('This credit is no longer available. Remove it and place your order again.');
     }
+    if (!creditWorksOn(cd, cart)) throw new Error('This credit works on Outside Food and Outside Store items only.');
     creditValue = Number(cd.value) || 0;
     creditApplied = Math.min(creditValue, subtotal);
     if (creditApplied <= 0) throw new Error('Add items to your cart to use this credit.');
@@ -2614,6 +2626,8 @@ export async function createOrder(orderPayload) {
     console.error('Failed to create order:', err);
     throw new Error('Could not place order');
   }
+  // A brand-new phone number that came through someone's invite link: record who invited them
+  if (!known) attachInvite(db, pk).catch(() => {});
   if (newOrder.operatorId) bumpOperatorLoad(newOrder.operatorId);
   return newOrder;
 }
@@ -2787,6 +2801,14 @@ async function updateOrderStatus__raw(orderId, newStatus, updatedBy = 'Admin', n
         await updateDoc(doc(db, 'phones', await phoneKey(phone)), { deliveredCount: increment(1) });
       } catch (e) {
         console.error('Could not update delivered count', e);
+      }
+    }
+    if (updated && becameDelivered && phone) {
+      // A friend who came through an invite link: their first delivered order counts for the person who invited them
+      try {
+        await markReferralPaid(db, await phoneKey(phone), orderId);
+      } catch (e) {
+        console.error('Could not count the referral', e);
       }
     }
     return updated;

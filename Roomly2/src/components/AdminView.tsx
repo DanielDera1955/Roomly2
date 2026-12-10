@@ -54,6 +54,7 @@ import { AdminRequests, useWaitingRequestCount } from './AdminRequests';
 import { AdminFeedbackPanel } from './FeedbackPanels';
 import { ActivityLog } from './ActivityLog';
 import { AdminGiveCredit } from './AdminGiveCredit';
+import { AdminReferrals } from './AdminReferrals';
 import {
   getOrders,
   updateOrderStatus,
@@ -1811,6 +1812,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
           return (
             <div className="space-y-3">
               <AdminGiveCredit customers={customers} />
+              <AdminReferrals customers={customers} />
               <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
                 {lists.map((l) => (
                   <button

@@ -345,8 +345,28 @@ export function weeklyWeekFor(weeks, game, nowMs = Date.now()) {
 
 /* ------------------------------ credits ------------------------------ */
 
-/** A credit lasts 48 hours from the moment it opens */
+/** The old rule: a credit lasts 48 hours from the moment it opens. Now only the fallback when no semester is running. */
 export const CREDIT_HOURS = 48;
+/**
+ * When a reward credit (Games, challenge, referral) runs out: the end of the semester.
+ * With no running semester it falls back to CREDIT_HOURS from the moment it opens.
+ */
+export function creditExpiryMs(fromMs, semesterEndMs) {
+  const end = Number(semesterEndMs) || 0;
+  return end > Number(fromMs) ? end : Number(fromMs) + CREDIT_HOURS * 3600000;
+}
+/**
+ * Where a credit can be spent. Roomly credits (given by hand, like a refund for a missing item) work on every cart.
+ * Reward credits (Games, challenge, referral) work only on outside food and outside store items.
+ */
+export function creditWorksOn(c, cart) {
+  if (c && c.kind === 'admin') return cart === 'inside' || cart === 'food' || cart === 'store';
+  return cart === 'food' || cart === 'store';
+}
+/** Referral reward: this many invited friends must each have a delivered order */
+export const REFERRAL_TARGET = 7;
+/** Referral reward: the credit, in naira */
+export const REFERRAL_REWARD = 3500;
 /**
  * When a winner's credit can first be spent. Right away when every match that gave them points is settled.
  * A match still inside its report window holds it until that window closes; a reported match (or a table where a

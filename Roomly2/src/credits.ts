@@ -3,10 +3,10 @@
  * status, used_order_id. The daily server job creates them; the app only reads them and marks one used at checkout.
  * Expiry is worked out when read (see creditState), nothing rewrites a credit when it runs out.
  */
-import { doc, getDoc, updateDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, updateDoc } from 'firebase/firestore';
 import { db } from './firebase.ts';
 import { phoneKey, normalizePhone, isValidNigerianPhone } from './api.js';
-import { creditState } from './boardCore.js';
+import { creditState, creditWorksOn } from './boardCore.js';
 
 export type Credit = {
   id: string;
@@ -29,9 +29,44 @@ export type Credit = {
 };
 /** A credit Roomly gave by hand (not from Games) */
 export const isRoomlyCredit = (c: { kind?: string } | null | undefined) => Boolean(c && c.kind === 'admin');
-/** "Never expires" or "2d 3h left" */
-export const expiryText = (c: { noExpiry?: boolean; expiresAtMs: number }, nowMs = Date.now()) =>
-  c.noExpiry ? 'Never expires' : `Runs out in ${timeLeft(c.expiresAtMs - nowMs)}`;
+const dayMonth = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+/** "Never expires", "Expires 14 Mar 2027" or, in the last 3 days, "Runs out in 2d 3h" */
+export const expiryText = (c: { noExpiry?: boolean; expiresAtMs: number }, nowMs = Date.now()) => {
+  if (c.noExpiry) return 'Never expires';
+  const left = Number(c.expiresAtMs) - nowMs;
+  return left > 3 * 86400000 ? `Expires ${dayMonth(Number(c.expiresAtMs))}` : `Runs out in ${timeLeft(left)}`;
+};
+/** What a credit is, in plain words: where it came from */
+export function creditSource(c: { kind?: string; reason?: string }): string {
+  if (c.kind === 'admin') return c.reason ? c.reason : 'Roomly credit';
+  if (c.kind === 'referral') return 'Referral reward';
+  if (c.kind === 'special') return 'Special 1v1 prize';
+  if (c.kind === 'challenge') return 'Challenge prize';
+  return 'Games reward';
+}
+/** Short name for the checkout line */
+export const creditShortName = (c: { kind?: string }) => (c.kind === 'admin' ? 'Roomly' : c.kind === 'referral' ? 'Referral' : 'Games');
+/** Where a credit works, in one line */
+export const creditWhere = (c: { kind?: string }) =>
+  c.kind === 'admin' ? 'Works on every order.' : 'Works on Outside Food and Outside Store items.';
+
+/**
+ * The end of the semester, for a credit that is being issued. Reads the Games season (the same date you set in the Games admin).
+ * 0 = no semester is running, so the credit falls back to 48 hours (see creditExpiryMs).
+ */
+export async function semesterEndFor(seasonId?: string): Promise<number> {
+  try {
+    const now = Date.now();
+    const snap = await getDocs(collection(db, 'seasons'));
+    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }));
+    const mine = seasonId ? list.find((s) => s.id === seasonId) : null;
+    if (mine && now < Number(mine.endMs)) return Number(mine.endMs);
+    const running = list.filter((s) => Number(s.startMs) <= now && now < Number(s.endMs)).sort((a, b) => Number(b.startMs) - Number(a.startMs));
+    return running[0] ? Number(running[0].endMs) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 /** All of this phone's credits, newest first. A credit stuck on an order that was never paid is given back first. */
 export async function getMyCredits(phone: string): Promise<Credit[]> {
@@ -64,9 +99,13 @@ export async function getMyCredits(phone: string): Promise<Credit[]> {
   }
 }
 
-/** The credit to use on an order: the usable one that runs out soonest */
-export function usableCredit(list: Credit[], nowMs = Date.now()): Credit | null {
-  return list.filter((c) => creditState(c, nowMs) === 'active').sort((a, b) => a.expiresAtMs - b.expiresAtMs)[0] || null;
+/** The credit to use on an order: the usable one that runs out soonest. Pass the cart to skip credits that don't work there. */
+export function usableCredit(list: Credit[], nowMs = Date.now(), cart?: string): Credit | null {
+  return (
+    list
+      .filter((c) => creditState(c, nowMs) === 'active' && (!cart || creditWorksOn(c, cart)))
+      .sort((a, b) => a.expiresAtMs - b.expiresAtMs)[0] || null
+  );
 }
 /** Total of the credits that can be spent right now */
 export const creditBalance = (list: Credit[], nowMs = Date.now()) =>

@@ -42,6 +42,39 @@ const clean = (v) =>
   }
 })();
 
+/**
+ * Invite links: roomlycaritas.vercel.app/?invite=ABC123 (a student's own referral code).
+ * Separate from ref above, which tags groups. The first invite code opened on this phone wins.
+ */
+const INVITE_KEY = 'roomly_invite';
+const cleanInvite = (v) => {
+  const c = String(v || '').trim().toUpperCase();
+  return /^[A-Z2-9]{6,8}$/.test(c) ? c : '';
+};
+(() => {
+  try {
+    const code = cleanInvite(new URLSearchParams(window.location.search).get('invite'));
+    if (code && !localStorage.getItem(INVITE_KEY)) localStorage.setItem(INVITE_KEY, code);
+  } catch (e) {
+    /* private mode: nothing saved */
+  }
+})();
+/** The invite code this phone came in through ('' if none) */
+export function getInvite() {
+  try {
+    return cleanInvite(localStorage.getItem(INVITE_KEY));
+  } catch (e) {
+    return '';
+  }
+}
+export function clearInvite() {
+  try {
+    localStorage.removeItem(INVITE_KEY);
+  } catch (e) {
+    /* ignore */
+  }
+}
+
 /** The link tag this student first came from ('' if none) */
 export function getRef() {
   try {

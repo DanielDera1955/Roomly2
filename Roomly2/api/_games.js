@@ -33,6 +33,7 @@ import {
   WEEK_MS,
   CREDIT_HOURS,
   DISPUTE_HOURS,
+  creditExpiryMs,
 } from '../src/boardCore.js';
 
 const HOUR = 3600000;
@@ -141,7 +142,9 @@ export async function recheckHeldCredits(db, now, out) {
       const reported = weekMatches.some((m) => m.status === 'disputed' && earnedPoints(m, c.gid));
       if (!reported) continue;
       const validFromMs = Math.max(Number(c.validFromMs), now + DISPUTE_HOURS * HOUR);
-      await db.doc(`credits/${c.id}`).update({ validFromMs, expiresAtMs: validFromMs + CREDIT_HOURS * HOUR, heldForDispute: true });
+      // A reward credit lasts until the end of its semester (48 hours after it opens when no semester is set)
+      const sd = c.seasonId ? (await db.doc(`seasons/${c.seasonId}`).get()).data() : null;
+      await db.doc(`credits/${c.id}`).update({ validFromMs, expiresAtMs: creditExpiryMs(validFromMs, sd ? sd.endMs : 0), heldForDispute: true });
       out.held.push(c.id);
     }
   }
@@ -235,7 +238,7 @@ export async function runGames(db, now = Date.now(), out = { issued: [], schedul
           const pk = phoneKeyOf(phone);
           const creditId = `${week.id}_${w.id}`;
           const validFromMs = creditOpensAtMs(weekMatches, w.id, now, flagged);
-          const expiresAtMs = validFromMs + CREDIT_HOURS * HOUR;
+          const expiresAtMs = creditExpiryMs(validFromMs, season.endMs);
           const reported = flagged || weekMatches.some((m) => m.status === 'disputed' && earnedPoints(m, w.id));
           try {
             await db.doc(`credits/${creditId}`).create({

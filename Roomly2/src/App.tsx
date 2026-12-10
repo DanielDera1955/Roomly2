@@ -58,6 +58,7 @@ import { ProductCard } from './components/ProductCard';
 import { FoodCustomizerSheet } from './components/FoodCustomizerSheet';
 import { ProductSheet, OrderAgainRow, FeaturedRow, PairingsBar } from './components/ShopExtras';
 import { HomeBanner } from './components/HomeBanner';
+import { ReorderRow } from './components/ReorderRow';
 import { RequestTab, RequestSide, RequestItemInput } from './components/RequestTab';
 import { FloatingCartBar } from './components/FloatingCartBar';
 import { CartSheet } from './components/CartSheet';
@@ -1260,6 +1261,86 @@ export default function App() {
       .slice(0, 6);
   }, [signedInCustomer, screenOrders, sideProducts]);
 
+  // ---------- Reorder: the last delivered order, back in the cart at today's prices ----------
+  const lastDelivered = useMemo(
+    () => (signedInCustomer ? screenOrders.find((o) => o.status === 'Delivered' && (o.items || []).length > 0) || null : null),
+    [signedInCustomer, screenOrders]
+  );
+  const [reorderNote, setReorderNote] = useState('');
+  const handleReorderLast = () => {
+    if (!lastDelivered) return;
+    const byId = new Map(products.map((p) => [p.id, p]));
+    const lines: CartItem[] = [];
+    const dropped: string[] = [];
+    (lastDelivered.items || []).forEach((it) => {
+      const p = byId.get(it.productId);
+      if (!p || p.isAvailable === false) {
+        dropped.push(it.name);
+        return;
+      }
+      if (!it.isFood) {
+        // A plain item: today's price. If it is already in the cart, add to that line.
+        lines.push({ ...it, id: `${p.id}-simple`, unitPrice: p.price, totalPrice: p.price * (it.quantity || 1) });
+        return;
+      }
+      // A cooked dish: plates, the pick-one choice and each extra, all at today's prices. A choice or extra that is gone drops the dish.
+      const plates = Number(it.plates ?? 1);
+      let unit = plates * p.price;
+      const extras: NonNullable<CartItem['extras']> = [];
+      let ok = true;
+      for (const e of it.extras || []) {
+        if (String(e.id).startsWith('choice-')) {
+          const c = (p.choices || []).find((x) => `choice-${x.id}` === e.id && !x.off);
+          if (!c) {
+            ok = false;
+            break;
+          }
+          unit += c.price * plates;
+          extras.push({ ...e, price: c.price, quantity: plates });
+        } else {
+          const x = (p.extras || []).find((y) => y.id === e.id && !y.off);
+          if (!x) {
+            ok = false;
+            break;
+          }
+          const q = e.quantity || 1;
+          unit += x.price * q;
+          extras.push({ ...e, price: x.price, quantity: q });
+        }
+      }
+      if (!ok) {
+        dropped.push(it.name);
+        return;
+      }
+      lines.push({ ...it, id: `${p.id}-p${plates}-re${Date.now()}-${lines.length}`, unitPrice: unit, totalPrice: unit * (it.quantity || 1), extras });
+    });
+    if (!lines.length) {
+      setReorderNote('Nothing from your last order is available right now.');
+      return;
+    }
+    setCartItems((prev) => {
+      const next = [...prev];
+      lines.forEach((l) => {
+        const same = !l.isFood ? next.findIndex((x) => x.productId === l.productId && !x.isFood) : -1;
+        if (same >= 0) {
+          const q = next[same].quantity + l.quantity;
+          next[same] = { ...next[same], quantity: q, totalPrice: q * next[same].unitPrice };
+        } else {
+          next.push(l);
+        }
+      });
+      return next;
+    });
+    setReorderNote(dropped.length ? `Not added, no longer available: ${dropped.join(', ')}.` : '');
+    // Open the cart the order belongs to (no checkout: they check the items and pick the batch)
+    setCartKind(cartOf(lines[0]));
+    setIsCartOpen(true);
+  };
+  const reorderSummary = useMemo(() => {
+    const names = (lastDelivered?.items || []).map((i) => i.name);
+    return names.length > 2 ? `${names.slice(0, 2).join(' + ')} + ${names.length - 2} more` : names.join(' + ');
+  }, [lastDelivered]);
+
   // Drink add-on: when the cart has bread, pastries, biscuits, Indomie/noodles or cooked food but no drink,
   // the cart suggests up to 3 soft drinks from the same store (inside store, or the outside food vendor's menu).
   // Water doesn't count as a drink here.
@@ -1463,6 +1544,11 @@ export default function App() {
               />
             )}
           </div>
+
+          {/* Reorder: one tap puts the last delivered order back in the cart */}
+          {signedInCustomer && !sectionOpen && lastDelivered && (
+            <ReorderRow summary={reorderSummary} total={lastDelivered.subtotal || lastDelivered.totalAmount} note={reorderNote} onReorder={handleReorderLast} />
+          )}
 
           {/* Trust strip: always directly under the hero, for new and returning students */}
           <BehindEveryOrder />

@@ -425,7 +425,7 @@ const ChallengeAdminCard: React.FC<{
               <button
                 type="button"
                 disabled={busy === `pay${e.app.id}`}
-                onClick={() => window.confirm(`Issue ${naira(c.prize)} credit to ${e.app.name}? It opens now and lasts 48 hours.`) && run(`pay${e.app.id}`, () => issueChallengeCredit(c, e.app, phones.get(e.app.gid) || ''), 'Credit issued.')}
+                onClick={() => window.confirm(`Issue ${naira(c.prize)} credit to ${e.app.name}? It opens now and lasts until the end of the semester.`) && run(`pay${e.app.id}`, () => issueChallengeCredit(c, e.app, phones.get(e.app.gid) || ''), 'Credit issued.')}
                 className={`${btn} bg-amber-500 text-white`}
               >
                 Issue {naira(c.prize)} credit

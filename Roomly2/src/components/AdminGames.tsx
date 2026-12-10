@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { GAMES, gameLabel, playsGame, subscribeGamers, timeAgo, waTo } from '../hub.js';
-import { computeRows, matchCounts, weekPhase, creditState, rewardConfigFor, rewardSlots, rewardRegsFor, contestOf, specialSeries, isV2Week, CREDIT_HOURS } from '../boardCore.js';
+import { computeRows, matchCounts, weekPhase, creditState, rewardConfigFor, rewardSlots, rewardRegsFor, contestOf, specialSeries, isV2Week } from '../boardCore.js';
 import { farmSignals, opponentsOf, STREAK_FLAG, STREAK_REMOVE } from '../farmSignals.js';
 import { AdminChallenges } from './AdminChallenges';
 import { PastRewards, buildPastWeeks } from './WeeklyHistory';
@@ -733,8 +733,8 @@ const CreditsTab: React.FC<any> = ({ credits, phones, refresh }) => {
         const phone = phones.get(c.gid);
         const text =
           c.kind === 'special'
-            ? `Congratulations ${c.name}. You won ${naira(c.value)} food credit in the ${gameLabel(c.game)} Special 1v1 on Roomly Caritas. It is open now and lasts ${CREDIT_HOURS} hours. Order before it expires and tick "Use my Games credit" at checkout.`
-            : `Congratulations ${c.name}. You finished #${c.rank} in the ${gameLabel(c.game)} reward week and won a ${naira(c.value)} food credit on Roomly Caritas. It opens ${when(Number(c.validFromMs))} and lasts ${CREDIT_HOURS} hours. Order before it expires and tick "Use my Games credit" at checkout.`;
+            ? `Congratulations ${c.name}. You won ${naira(c.value)} food credit in the ${gameLabel(c.game)} Special 1v1 on Roomly Caritas. It is open now and lasts until the end of the semester. Use it on Outside Food or Outside Store items and tick "Use my Games credit" at checkout.`
+            : `Congratulations ${c.name}. You finished #${c.rank} in the ${gameLabel(c.game)} reward week and won a ${naira(c.value)} food credit on Roomly Caritas. It opens ${when(Number(c.validFromMs))} and lasts until the end of the semester. Use it on Outside Food or Outside Store items and tick "Use my Games credit" at checkout.`;
         return (
           <div key={c.id} className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 text-xs space-y-1.5">
             <p className="font-bold text-slate-900 dark:text-white">
@@ -913,14 +913,14 @@ const SpecialTab: React.FC<any> = ({ season, gamers, matches, adjusts, phones, c
                     disabled={busy}
                     onClick={() => {
                       const v = e.winner.kind === 'x' ? Number(e.prizeX) : Number(e.prizeChallenger);
-                      if (!window.confirm(`Issue a ${naira(v)} credit to ${e.winner.name}? It opens now and lasts ${CREDIT_HOURS} hours.`)) return;
+                      if (!window.confirm(`Issue a ${naira(v)} credit to ${e.winner.name}? It opens now and lasts until the end of the semester.`)) return;
                       run(() => issueSpecialCredit(e, e.winner.gid, e.winner.name, phones.get(e.winner.gid) || '', v, e.winner.kind === 'x' ? 'Beat 5 challengers' : `Beat ${e.xName}`), 'Credit issued.');
                     }}
                     className={`${btn} bg-[#0e9f55] text-white`}
                   >
                     Issue credit
                   </button>
-                  <button type="button" disabled={!wphone} onClick={() => open(waTo(wphone, `Congratulations ${e.winner.name}. You won the ${gameLabel(e.game)} Special 1v1 on Roomly Caritas. Your food credit is on its way and lasts ${CREDIT_HOURS} hours once issued.`))} className={`${btn} text-[#0e9f55]`}>
+                  <button type="button" disabled={!wphone} onClick={() => open(waTo(wphone, `Congratulations ${e.winner.name}. You won the ${gameLabel(e.game)} Special 1v1 on Roomly Caritas. Your food credit is on its way and lasts until the end of the semester once issued.`))} className={`${btn} text-[#0e9f55]`}>
                     Message winner
                   </button>
                   <button type="button" disabled={busy} onClick={() => { if (window.confirm('Reopen this event and remove the published winner line?')) run(() => reopenSpecial(e)); }} className={`${btn} text-slate-500`}>

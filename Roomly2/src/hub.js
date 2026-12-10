@@ -28,7 +28,8 @@ import {
   increment,
 } from 'firebase/firestore';
 import { app, db, auth as staffAuth } from './firebase.ts';
-import { uploadProductImage, getCustomerByPhone, normalizePhone, isValidNigerianPhone, isValidPin, ensureCustomerProfile, isBannedFromRoomly, BANNED_MESSAGE } from './api.js';
+import { uploadProductImage, getCustomerByPhone, normalizePhone, isValidNigerianPhone, isValidPin, ensureCustomerProfile, isBannedFromRoomly, BANNED_MESSAGE, phoneKey } from './api.js';
+import { attachInvite } from './referralCore.js';
 import { DEFAULT_GAMES_OPEN_MS, DEFAULT_OUTSIDE_STORE_OPEN_MS, BOYS_HOSTELS, GIRLS_HOSTELS } from './config.ts';
 
 /* ------------------------------------------------------------------ */
@@ -712,6 +713,8 @@ export async function registerGamer(input) {
     throw new Error('Could not save. Check your connection and try again.');
   }
   ensureCustomerProfile(phone, pin, name, school === 'caritas' ? input.hostel : '');
+  // A brand-new account (no Roomly history, no Games profile yet) that came through someone's invite link
+  if (!snap.exists() && !cust) phoneKey(phone).then((pk) => attachInvite(db, pk)).catch(() => {});
   try {
     localStorage.setItem('roomly_gamer_phone', phone);
   } catch {}

@@ -18,7 +18,7 @@ import {
   Lock,
 } from 'lucide-react';
 import { CartItem, CustomerProfile, DeliveryBatchId } from '../types';
-import { getMyCredits, usableCredit, timeLeft, isRoomlyCredit, expiryText, type Credit } from '../credits';
+import { getMyCredits, usableCredit, timeLeft, isRoomlyCredit, expiryText, creditShortName, creditWhere, type Credit } from '../credits';
 import { HOSTELS, BOYS_HOSTELS, GIRLS_HOSTELS, GIRLS_SIDE_OPEN, GIRLS_SOON_MSG, HOSTEL_FLOORS, hostelSideOf, splitFloorRoom, DELIVERY_FEES, deliveryFeeFor, isBagOfWater, CartKind, CART_LABEL, OUT_OF_STOCK_LABEL, OutOfStockChoice, slotsForDay, cartOf, EXPRESS_FEE, EXPRESS_REFUND, EXPRESS_MINUTES, dayWord, longDayLabel, outsideDeliveryText, outsideBannerFor, outsideArriveByFor, timeLabel, timeLabelFull, OUTSIDE_DELIVERY_FEE, outsideLaunchOn, requestReplyInfo, arrivalText, OUTSIDE_STORE_GRACE_END_MIN, isLateFoodOpen, lateFoodFee, FREE_FIRST_DELIVERY_ON, FREE_DELIVERY_VALUE } from '../config';
 import { getNextBatch, getOutsideChoices, getExpressRunners, paystackFor, collectsAsRoomly, storeGraceOpen } from '../api.js';
 import { isValidNigerianPhone, isValidPin, normalizePhone, getFreeDeliveryState } from '../api.js';
@@ -298,7 +298,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
   void dayStart;
   const [lateAccepted, setLateAccepted] = useState(false);
   useEffect(() => setLateAccepted(false), [selectedBatch?.key]);
-  // Games credit: a fixed amount off the items on Outside Food and Canteen Items (never delivery)
+  // Credit: a fixed amount off the items (never delivery). Reward credits work on Outside Food and Outside Store items; Roomly credits on every cart
   const [credits, setCredits] = useState<Credit[]>([]);
   const [useCredit, setUseCredit] = useState(true);
   useEffect(() => {
@@ -309,8 +309,8 @@ export const CartSheet: React.FC<CartSheetProps> = ({
       live = false;
     };
   }, [phone]);
-  const creditEligible = (cart === 'inside' || cart === 'food') && !isExpress && collectsAsRoomly(cart);
-  const credit = creditEligible ? usableCredit(credits) : null;
+  const creditEligible = !isExpress && collectsAsRoomly(cart);
+  const credit = creditEligible ? usableCredit(credits, Date.now(), cart) : null;
   const creditApplied = credit && useCredit ? Math.min(credit.value, itemTotal) : 0;
   // Free first delivery: the standard delivery fee is free on a phone number's first order (never express)
   const [freeFirst, setFreeFirst] = useState<{ eligible: boolean; hasHistory: boolean } | null>(null);
@@ -1384,7 +1384,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                 <label className="flex items-start gap-2 cursor-pointer">
                   <input type="checkbox" checked={useCredit} onChange={(e) => setUseCredit(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[#0e9f55]" />
                   <span className="text-[11px] leading-snug text-emerald-900 dark:text-emerald-200">
-                    <span className="block font-bold">Use my {isRoomlyCredit(credit) ? 'Roomly' : 'Games'} credit: ₦{credit.value.toLocaleString()} off your items</span>
+                    <span className="block font-bold">Use my {creditShortName(credit)} credit: ₦{credit.value.toLocaleString()} off your items</span>
                     <span className="block">{isRoomlyCredit(credit) && credit.reason ? `${credit.reason}. ` : ''}{expiryText(credit)}. Not used on delivery.{itemTotal < credit.value ? ` Add ₦${(credit.value - itemTotal).toLocaleString()} more items to use all of it, the rest is lost.` : ''}</span>
                   </span>
                 </label>
@@ -1392,7 +1392,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
             )}
             {creditApplied > 0 && (
               <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                <span>{credit && isRoomlyCredit(credit) ? 'Roomly credit' : 'Games credit'}</span>
+                <span>{credit ? `${creditShortName(credit)} credit` : 'Credit'}</span>
                 <span className="font-mono tabular-nums text-[#0e9f55]">-₦{creditApplied.toLocaleString()}</span>
               </div>
             )}

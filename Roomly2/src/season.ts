@@ -70,7 +70,7 @@ export const GAME_RULES: { title: string; lines: string[] }[] = [
       'Now and then Roomly sets a Special 1v1: one strong player, X, takes on challengers for one day in one game. The card on that game\'s page shows who X is, the day, the prize and who has played.',
       'On that day you can log up to 5 matches against X. Win 3 of your 5 matches to win the challenger prize. The first challenger to win ends the run. If X beats 5 different challengers, X wins the bigger prize.',
       'Booking a spot is optional. Anyone in the game can still challenge X on the day. Matches against X count in the table like any other match, with screenshot proof.',
-      'Roomly checks the matches before any prize is paid and can pause or remove an event. Prizes are food credit, issued by Roomly, and last 48 hours.',
+      'Roomly checks the matches before any prize is paid and can pause or remove an event. Prizes are food credit, issued by Roomly, and last until the end of the semester.',
     ],
   },
   {
@@ -81,16 +81,16 @@ export const GAME_RULES: { title: string; lines: string[] }[] = [
       'You do not log anything extra. Log your matches the normal way. After you apply, the matches you log in that game inside your window also show on your challenge card, in order. Only your first matches up to the limit on the card count, and a match against the same opponent twice counts once when the card says different opponents.',
       'Your opponent must confirm each win, or it is confirmed automatically after 24 hours. Opponents must have registered before the challenge started.',
       'When someone reaches the target the challenge shows Winner found, under review, and new applications close. Roomly checks the matches before any prize is paid. If a result is rejected, the challenge reopens and the next player to finish is checked. When the winners are approved the challenge ends and the winner is announced.',
-      'The prize is food credit issued by Roomly after the check. It lasts 48 hours. Challenge matches also count in the league as normal and in the weekly reward under its own limit, and the challenge itself gives no extra points. A fake result removes the points and the player can be removed from the challenge.',
+      'The prize is food credit issued by Roomly after the check. It lasts until the end of the semester. Challenge matches also count in the league as normal and in the weekly reward under its own limit, and the challenge itself gives no extra points. A fake result removes the points and the player can be removed from the challenge.',
     ],
   },
   {
     title: 'Credits',
     lines: [
       'The top 3 players on the weekly table with at least the minimum points each get one food credit. If a player in the top 3 is below the minimum, they get nothing, and credits are not passed down.',
-      'Roomly checks the results and issues credits by hand after the table closes. If all your counted matches are confirmed, your credit opens straight away. If any of them is still waiting or reported, it opens after that is settled or after 24 hours, so it can take up to 48 hours to open. A credit lasts 48 hours from when it opens. It counts if your order is placed before it expires.',
-      'A credit works on Outside Food and Canteen Items only, not on Outside Items and not on delivery. It is a fixed amount off your items. Whatever you do not use is lost. One credit per order.',
-      'If a credit order is refunded because it was late or failed, the credit is restored with a fresh 48 hours.',
+      'Roomly checks the results and issues credits by hand after the table closes. If all your counted matches are confirmed, your credit opens straight away. If any of them is still waiting or reported, it opens after that is settled or after 24 hours, so it can take up to 48 hours to open. A credit lasts until the end of the semester. It counts if your order is placed before it expires.',
+      'A credit works on Outside Food and Outside Store items, not on Canteen Items and not on delivery. It is a fixed amount off your items. Whatever you do not use is lost. One credit per order.',
+      'If a credit order is refunded because it was late or failed, the credit is restored so you can use it again.',
     ],
   },
   {
@@ -390,7 +390,7 @@ export function rewardShortRulesFor(cfg: { minPlayers: number }): string[] {
     'Register once and tick the rules. Reward matches count in the weekly reward table only, not in the league. A win is 3 points, a draw is 1 and a loss is 0.',
     'Schedule a match with your opponent. The winner logs the result with a screenshot, and the opponent can dispute it.',
     'You can play the same opponent twice a week: once at home and once away.',
-    'Your credit lasts 48 hours once it opens. It works on Outside Food and Canteen Items only, not on delivery.',
+    'Your credit lasts until the end of the semester. It works on Outside Food and Outside Store items only, not on delivery.',
     'A fake screenshot removes your points and blocks you from the next reward week of that game.',
   ];
 }
@@ -404,7 +404,7 @@ export function rewardRulesFor(game: string | null, cfg: { minPlayers: number; m
     'Log a reward match from the reward tab. Both players must be registered for this reward contest. Between the same two players, at most 2 matches count in the week (1 home and 1 away).',
     `Points: a win is 3, a draw is 1 and a loss is 0. Ties are broken by wins, then ${game && !isScored(game) ? 'damage' : 'goals or damage'}, then kills, then whoever reached the points first.`,
     `The top 3 players with at least ${cfg.minPoints} points each win a ${naira(cfg.creditValue)} food credit for ${label}. A player below ${cfg.minPoints} points gets nothing and the credit is not passed down.`,
-    'Credits are issued when the week closes. A credit opens straight away if all your counted matches are confirmed, otherwise after a reported or waiting match is settled or after 24 hours. It then lasts 48 hours. A credit works on Outside Food and Canteen Items, not on delivery.',
+    'Credits are issued when the week closes. A credit opens straight away if all your counted matches are confirmed, otherwise after a reported or waiting match is settled or after 24 hours. It then lasts until the end of the semester. A credit works on Outside Food and Outside Store items, not on delivery.',
     'Roomly settles disputes. A fake screenshot removes the points and blocks the player from the next reward week of that game.',
   ];
 }
