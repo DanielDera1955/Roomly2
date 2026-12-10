@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { DoorOpen, MapPin } from 'lucide-react';
 import { INSIDE_LAUNCH_MS, OUTSIDE_FOOD_ORDER_BY_MIN, getBookableSlots, timeLabel } from '../config';
 
 /**
@@ -112,22 +111,10 @@ export const GuestHero: React.FC<{
         <span className="text-slate-500 dark:text-slate-300">without leaving school.</span>
       </h1>
 
-      {/* Where it arrives, in two bright blocks so a student can tell in one glance */}
-      <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <div className="rounded-2xl bg-amber-400 text-slate-900 px-3 py-2.5 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-800">Food and Oye items</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[18px] leading-tight font-black">
-            <MapPin className="w-[18px] h-[18px] shrink-0" strokeWidth={2.6} /> School gate
-          </p>
-        </div>
-        <div className="rounded-2xl bg-violet-600 text-white px-3 py-2.5 shadow-sm">
-          <p className="text-[11px] font-bold uppercase tracking-wide text-violet-100">Canteen items, at night</p>
-          <p className="mt-1 flex items-center gap-1.5 text-[18px] leading-tight font-black">
-            <DoorOpen className="w-[18px] h-[18px] shrink-0" strokeWidth={2.6} /> Your room
-          </p>
-        </div>
-      </div>
-      <p className="mt-2.5 text-[12px] text-slate-500 dark:text-slate-400">Built by a Caritas student.</p>
+      <p className="mt-3 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+        Food and items from Oye to the <span className="font-extrabold text-amber-600 dark:text-amber-400">school gate</span>, and canteen items to{' '}
+        <span className="font-extrabold text-violet-600 dark:text-violet-400">your room</span> at night. Built by a Caritas student.
+      </p>
 
       {/* The four section cards sit under this header (HomeQuickCards), the same for new and returning students */}
       {/* The button, with a short note beside it that says what happens at first checkout */}
