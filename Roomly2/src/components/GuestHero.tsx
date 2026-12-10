@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { DoorOpen, MapPin } from 'lucide-react';
 import { INSIDE_LAUNCH_MS, OUTSIDE_FOOD_ORDER_BY_MIN, getBookableSlots, timeLabel } from '../config';
 
 /**
@@ -111,9 +112,22 @@ export const GuestHero: React.FC<{
         <span className="text-slate-500 dark:text-slate-300">without leaving school.</span>
       </h1>
 
-      <p className="mt-3 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-        Food and items from Oye to the school gate, and canteen items to your room at night. Built by a Caritas student.
-      </p>
+      {/* Where it arrives, in two bright blocks so a student can tell in one glance */}
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <div className="rounded-2xl bg-amber-400 text-slate-900 px-3 py-2.5 shadow-sm">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-slate-800">Food and Oye items</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[18px] leading-tight font-black">
+            <MapPin className="w-[18px] h-[18px] shrink-0" strokeWidth={2.6} /> School gate
+          </p>
+        </div>
+        <div className="rounded-2xl bg-violet-600 text-white px-3 py-2.5 shadow-sm">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-violet-100">Canteen items, at night</p>
+          <p className="mt-1 flex items-center gap-1.5 text-[18px] leading-tight font-black">
+            <DoorOpen className="w-[18px] h-[18px] shrink-0" strokeWidth={2.6} /> Your room
+          </p>
+        </div>
+      </div>
+      <p className="mt-2.5 text-[12px] text-slate-500 dark:text-slate-400">Built by a Caritas student.</p>
 
       {/* The four section cards sit under this header (HomeQuickCards), the same for new and returning students */}
       {/* The button, with a short note beside it that says what happens at first checkout */}
@@ -127,7 +141,7 @@ export const GuestHero: React.FC<{
         </button>
         <span className="min-w-0 text-xs leading-snug text-slate-500 dark:text-slate-300">
           <span className="block font-bold text-slate-700 dark:text-white">No signup needed</span>
-          Pick, pay and track your order. You set a 4-digit PIN at your first order.
+          Pick, pay and set your 4-digit login in one go, then track your order.
         </span>
       </div>
     </section>

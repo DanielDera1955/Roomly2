@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Copy, Share2, Ticket, X } from 'lucide-react';
 import { getMyCredits, creditSource, creditWhere, expiryText, type Credit } from '../credits';
 import { myInviteCode, inviteLink, inviteMessage, getReferralStats, type ReferralStats } from '../referral';
@@ -135,10 +136,10 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
       >
         <Ticket className="w-3.5 h-3.5" /> {loaded && balance > 0 ? `Credits ${naira(balance)}` : 'Credits'}
       </button>
-      {open && (
-        <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/60">
+      {open && createPortal(
+        <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/60">
           <div className="absolute inset-0" onClick={() => setOpen(false)} />
-          <div className="relative w-full max-w-[480px] max-h-[90vh] overflow-y-auto bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
+          <div className="relative w-full max-w-[480px] max-h-[90vh] overflow-y-auto overscroll-contain bg-white dark:bg-slate-900 rounded-t-3xl sm:rounded-3xl p-5 space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-slate-900 dark:text-white">Your credits</h3>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="w-9 h-9 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-center text-slate-500 cursor-pointer">
@@ -205,7 +206,8 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </>
   );
