@@ -127,9 +127,9 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               type="button"
               onClick={onSignIn}
-              className="px-2.5 h-8 rounded-lg text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+              className="px-2.5 h-8 rounded-lg text-xs font-bold whitespace-nowrap text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
             >
-              Sign in
+              <span className="hidden min-[400px]:inline">Returning? </span>Sign in
             </button>
           )}
           {/* Dark Mode Toggle */}

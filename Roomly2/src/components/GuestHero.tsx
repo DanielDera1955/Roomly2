@@ -116,7 +116,7 @@ export const GuestHero: React.FC<{
       </p>
 
       {/* The four section cards sit under this header (HomeQuickCards), the same for new and returning students */}
-      {/* The button, with a faded note on the same line (plain text, not a link) */}
+      {/* The button, with a short note beside it that says what happens at first checkout */}
       <div className="mt-4 flex items-center gap-3">
         <button
           type="button"
@@ -125,10 +125,9 @@ export const GuestHero: React.FC<{
         >
           Start ordering
         </button>
-        <span className="min-w-0 text-[10.5px] leading-snug font-medium text-slate-400 dark:text-slate-500 select-none">
-          No account needed
-          <br />
-          Just pick, pay, and track your orders
+        <span className="min-w-0 text-xs leading-snug text-slate-500 dark:text-slate-300">
+          <span className="block font-bold text-slate-700 dark:text-white">No signup needed</span>
+          Pick, pay and track your order. You set a 4-digit PIN at your first order.
         </span>
       </div>
     </section>
