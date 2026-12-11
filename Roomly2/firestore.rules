@@ -16,6 +16,33 @@ service cloud.firestore {
       return signedIn() &&
         exists(/databases/$(database)/documents/staff/$(request.auth.token.email));
     }
+    // Credits on an order (up to 4). Each one must be marked used by this same save, on a cart where it works.
+    function creditDoc(cid) {
+      return getAfter(/databases/$(database)/documents/credits/$(cid)).data;
+    }
+    function creditUsedBy(cid, orderId, cart) {
+      return existsAfter(/databases/$(database)/documents/credits/$(cid))
+        && creditDoc(cid).status == 'used'
+        && creditDoc(cid).usedOrderId == orderId
+        && (cart in ['food', 'store'] || (cart == 'inside' && creditDoc(cid).get('kind', '') == 'admin'));
+    }
+    function creditVal(ids, i) {
+      return ids.size() > i ? creditDoc(ids[i]).value : 0;
+    }
+    function creditsMatch(d, orderId) {
+      let ids = d.get('creditIds', [d.creditId]);
+      let sum = creditVal(ids, 0) + creditVal(ids, 1) + creditVal(ids, 2) + creditVal(ids, 3);
+      return ids.size() >= 1 && ids.size() <= 4
+        && ids[0] == d.creditId
+        && (ids.size() < 2 || ids[0] != ids[1])
+        && (ids.size() < 3 || (ids[0] != ids[2] && ids[1] != ids[2]))
+        && (ids.size() < 4 || (ids[0] != ids[3] && ids[1] != ids[3] && ids[2] != ids[3]))
+        && creditUsedBy(ids[0], orderId, d.get('cart', ''))
+        && (ids.size() < 2 || creditUsedBy(ids[1], orderId, d.get('cart', '')))
+        && (ids.size() < 3 || creditUsedBy(ids[2], orderId, d.get('cart', '')))
+        && (ids.size() < 4 || creditUsedBy(ids[3], orderId, d.get('cart', '')))
+        && ((sum <= d.subtotal && d.creditApplied == sum) || (sum > d.subtotal && d.creditApplied == d.subtotal));
+    }
     function staffRole() {
       return get(/databases/$(database)/documents/staff/$(request.auth.token.email)).data.get('role', 'runner');
     }
@@ -849,7 +876,8 @@ service cloud.firestore {
             && request.time.toMillis() >= resource.data.validFromMs
             && request.time.toMillis() < resource.data.expiresAtMs
             && existsAfter(/databases/$(database)/documents/orders/$(request.resource.data.usedOrderId))
-            && getAfter(/databases/$(database)/documents/orders/$(request.resource.data.usedOrderId)).data.get('creditId', '') == id)
+            && (getAfter(/databases/$(database)/documents/orders/$(request.resource.data.usedOrderId)).data.get('creditId', '') == id
+                || id in getAfter(/databases/$(database)/documents/orders/$(request.resource.data.usedOrderId)).data.get('creditIds', [])))
         || (resource.data.status == 'used'
             && request.resource.data.status == 'active'
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'usedOrderId', 'usedAtMs', 'releaseAfterMs'])
@@ -925,18 +953,12 @@ service cloud.firestore {
         && request.resource.data.paymentStatus == 'unpaid'
         && request.resource.data.deliveryFee in [300, 390, 400, 500, 800, 1000, 1200, 1500]
         && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0) - request.resource.data.get('deliveryDiscount', 0)
-        // A Games credit: Outside Food and Canteen Items only, a fixed amount off the items, one credit per order
+        // Credits: a fixed amount off the items, up to 4 on one order. Reward credits (Games, referral) work on Outside Food and
+        // Outside Store items; Roomly credits (given by hand) on every cart.
         && ((request.resource.data.get('creditId', '') == '' && request.resource.data.get('creditApplied', 0) == 0)
             || (request.resource.data.get('creditId', '') != ''
-                && request.resource.data.get('cart', '') in ['inside', 'food']
                 && request.resource.data.creditApplied > 0
-                && existsAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId))
-                && getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.status == 'used'
-                && getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.usedOrderId == orderId
-                && ((getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.value <= request.resource.data.subtotal
-                     && request.resource.data.creditApplied == getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.value)
-                    || (getAfter(/databases/$(database)/documents/credits/$(request.resource.data.creditId)).data.value > request.resource.data.subtotal
-                        && request.resource.data.creditApplied == request.resource.data.subtotal))))
+                && creditsMatch(request.resource.data, orderId)))
         // First order free delivery: the standard ₦500 only, never express, once per phone number.
         // The phones counter doc (id = hash of the phone, sent as pk) must be new or unused, and this same save marks it used by this order.
         && (request.resource.data.get('deliveryDiscount', 0) == 0

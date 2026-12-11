@@ -542,28 +542,35 @@ export async function recordRefund(orderId, amount, reason, cancel = false, meta
       console.error('Could not update the referral', e);
     }
   }
-  // A credit order refunded because it was late or failed: give the credit back (at least 24 hours left, or the semester end if later)
-  if (updated && updated.creditId && !updated.creditRestoredAt && (cancel || /late|fail|not deliver|never/i.test(`${category} ${reason}`))) {
+  // A credit order refunded because it was late or failed: give every credit back (at least 24 hours left, or the semester end if later)
+  const usedCreditIds = updated ? (updated.creditIds && updated.creditIds.length ? updated.creditIds : updated.creditId ? [updated.creditId] : []) : [];
+  if (updated && usedCreditIds.length && !updated.creditRestoredAt && (cancel || /late|fail|not deliver|never/i.test(`${category} ${reason}`))) {
     try {
-      const cref = doc(db, 'credits', updated.creditId);
-      const cs = await getDoc(cref);
-      if (cs.exists() && cs.data().status === 'used') {
-        const nowMs = Date.now();
-        await updateDoc(cref, {
-          status: 'active',
-          validFromMs: nowMs,
-          expiresAtMs: Math.max(Number(cs.data().expiresAtMs) || 0, nowMs + 24 * 3600000),
-          usedOrderId: '',
-          usedAtMs: 0,
-          releaseAfterMs: 0,
-          restoredAtMs: nowMs,
-          restoreCount: (Number(cs.data().restoreCount) || 0) + 1,
-        });
+      let restored = 0;
+      for (const cid of usedCreditIds) {
+        const cref = doc(db, 'credits', cid);
+        const cs = await getDoc(cref);
+        if (cs.exists() && cs.data().status === 'used') {
+          const nowMs = Date.now();
+          await updateDoc(cref, {
+            status: 'active',
+            validFromMs: nowMs,
+            expiresAtMs: Math.max(Number(cs.data().expiresAtMs) || 0, nowMs + 24 * 3600000),
+            usedOrderId: '',
+            usedAtMs: 0,
+            releaseAfterMs: 0,
+            restoredAtMs: nowMs,
+            restoreCount: (Number(cs.data().restoreCount) || 0) + 1,
+          });
+          restored += 1;
+        }
+      }
+      if (restored) {
         await patchOrder(orderId, (o) => {
           o.creditRestoredAt = at;
-          o.history.push({ status: o.status, timestamp: at, note: 'The credit on this order was restored.', updatedBy: 'Roomly' });
+          o.history.push({ status: o.status, timestamp: at, note: restored > 1 ? 'The credits on this order were restored.' : 'The credit on this order was restored.', updatedBy: 'Roomly' });
         });
-        logActivity('money', `restored the Games credit on ${orderLabel(updated)}`, orderId);
+        logActivity('money', `restored the credit on ${orderLabel(updated)}`, orderId);
       }
     } catch (e) {
       console.error('Could not restore the credit', e);
@@ -2440,26 +2447,33 @@ export async function createOrder(orderPayload) {
     if (lateFood && !foodLateAvailable(opt)) throw new Error('Late orders for this batch have closed. Please refresh the page and choose the next batch.');
   }
   const deliveryFee = isExpress ? EXPRESS_FEE : deliveryFeeFor(subtotal, hasOutside, (orderPayload.items || []).some((i) => isBagOfWater(i.name)), lateFood);
-  // A credit: a fixed amount off the items (never the delivery). Reward credits (Games, referral) work on Outside Food and
+  // Credits: a fixed amount off the items, up to 4 on one order. Reward credits (Games, referral) work on Outside Food and
   // Outside Store items; Roomly credits (given by hand, like a refund for a missing item) work on every cart.
-  // The credit is marked used in the same save as the order; the security rules check it again.
+  // Every credit is marked used in the same save as the order; the security rules check each one again.
   let creditApplied = 0;
-  let creditRef = null;
+  const creditRefs = [];
   let creditValue = 0;
-  const askedCredit = orderPayload.credit && orderPayload.credit.id ? String(orderPayload.credit.id) : '';
-  if (askedCredit) {
+  const askedCredits = Array.isArray(orderPayload.credits) && orderPayload.credits.length
+    ? orderPayload.credits.map((c) => String((c && c.id) || '')).filter(Boolean)
+    : orderPayload.credit && orderPayload.credit.id
+    ? [String(orderPayload.credit.id)]
+    : [];
+  if (askedCredits.length) {
     if (!cart || isExpress || !collectsAsRoomly(cart)) throw new Error('A credit cannot be used on this order.');
-    creditRef = doc(db, 'credits', askedCredit);
-    const cs = await getDoc(creditRef);
-    const cd = cs.exists() ? cs.data() : null;
     const nowMs = Date.now();
-    if (!cd || cd.pk !== pk || cd.status !== 'active' || nowMs < Number(cd.validFromMs) || nowMs >= Number(cd.expiresAtMs)) {
-      throw new Error('This credit is no longer available. Remove it and place your order again.');
+    for (const cid of [...new Set(askedCredits)].slice(0, 4)) {
+      const ref = doc(db, 'credits', cid);
+      const cs = await getDoc(ref);
+      const cd = cs.exists() ? cs.data() : null;
+      if (!cd || cd.pk !== pk || cd.status !== 'active' || nowMs < Number(cd.validFromMs) || nowMs >= Number(cd.expiresAtMs)) {
+        throw new Error('A credit is no longer available. Remove it and place your order again.');
+      }
+      if (!creditWorksOn(cd, cart)) throw new Error('This credit works on Outside Food and Outside Store items only.');
+      creditRefs.push(ref);
+      creditValue += Number(cd.value) || 0;
     }
-    if (!creditWorksOn(cd, cart)) throw new Error('This credit works on Outside Food and Outside Store items only.');
-    creditValue = Number(cd.value) || 0;
     creditApplied = Math.min(creditValue, subtotal);
-    if (creditApplied <= 0) throw new Error('Add items to your cart to use this credit.');
+    if (creditApplied <= 0) throw new Error('Add items to your cart to use your credit.');
   }
   // Free first delivery: the standard fee only (never express); a late fee still pays the difference
   let deliveryDiscount = 0;
@@ -2561,7 +2575,7 @@ export async function createOrder(orderPayload) {
     subtotal,
     deliveryFee,
     totalAmount,
-    ...(creditRef ? { creditId: creditRef.id, creditApplied, creditValue } : {}),
+    ...(creditRefs.length ? { creditId: creditRefs[0].id, creditIds: creditRefs.map((r) => r.id), creditApplied, creditValue } : {}),
     ...(deliveryDiscount > 0 ? { deliveryDiscount, freeDelivery: true, pk } : {}),
     status: 'Received',
     createdAt: createdAtIso,
@@ -2588,10 +2602,10 @@ export async function createOrder(orderPayload) {
 
   const batch = writeBatch(db);
   batch.set(doc(db, 'orders', orderId), slim(newOrder));
-  if (creditRef) {
-    // If the order is never paid, the credit goes back after the day the order was placed (see getMyCredits)
+  if (creditRefs.length) {
+    // If the order is never paid, the credits go back after the day the order was placed (see getMyCredits)
     const lagosNextMidnight = (Math.floor((now.getTime() + 3600000) / 86400000) + 1) * 86400000 - 3600000;
-    batch.update(creditRef, { status: 'used', usedOrderId: orderId, usedAtMs: now.getTime(), releaseAfterMs: lagosNextMidnight });
+    creditRefs.forEach((ref) => batch.update(ref, { status: 'used', usedOrderId: orderId, usedAtMs: now.getTime(), releaseAfterMs: lagosNextMidnight }));
   }
   // A one-off custom delivery spot must not overwrite the saved room
   const savedLoc =

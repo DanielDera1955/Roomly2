@@ -7,7 +7,7 @@ import { db } from './firebase.ts';
 import { phoneKey, normalizePhone, isValidNigerianPhone } from './api.js';
 import { FREE_FIRST_DELIVERY_ON } from './config.ts';
 
-export type ReferralStats = { signed: number; paid: number; target: number; reward: number; rewarded: boolean };
+export type ReferralStats = { signed: number; paid: number; target: number; reward: number; due: number; earned: number };
 
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const makeCode = () => Array.from(crypto.getRandomValues(new Uint8Array(7)), (b) => ALPHABET[b % ALPHABET.length]).join('');

@@ -33,8 +33,11 @@ const InviteCard: React.FC<{ phone: string }> = ({ phone }) => {
   const link = code ? inviteLink(code) : '';
   const target = stats?.target || REFERRAL_TARGET;
   const reward = stats?.reward || REFERRAL_REWARD;
-  const paid = Math.min(stats?.paid || 0, target);
+  const paid = stats?.paid || 0;
   const signed = stats?.signed || 0;
+  // The count never resets: every 7 friends who order earns a credit
+  const done = Math.floor(paid / target);
+  const into = paid % target;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -49,29 +52,32 @@ const InviteCard: React.FC<{ phone: string }> = ({ phone }) => {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   };
-  const status = stats?.rewarded
-    ? `You earned your ${naira(reward)} credit this semester. The next one opens next semester.`
-    : paid >= target
-    ? 'You reached it. Your credit is on its way.'
-    : `Your ${naira(reward)} credit unlocks at ${target}.`;
+  const status =
+    stats && stats.earned < done
+      ? 'You reached it. Your credit is on its way.'
+      : done > 0
+      ? `You have earned ${done} ${done === 1 ? 'credit' : 'credits'} of ${naira(reward)} so far. Keep going, the next one is ${target} more friends away.`
+      : `Your first ${naira(reward)} unlocks at ${target} friends.`;
 
   return (
     <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5 space-y-3">
       <div>
-        <p className="text-sm font-black text-slate-900 dark:text-white">Invite {target} friends, get {naira(reward)} food credit</p>
+        <p className="text-sm font-black text-slate-900 dark:text-white">Invite friends, get {naira(reward)} food credit for every {target}</p>
         <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-          Friends sign up with your link. A friend counts once their first order is delivered.
+          Friends sign up with your link. A friend counts once their first order is delivered. There is no limit, the count keeps going.
         </p>
       </div>
       <div>
         <div className="flex items-baseline justify-between text-xs">
           <span className="font-black text-slate-900 dark:text-white">
-            {paid} of {target} ordered
+            {into} of {target} toward your next credit
           </span>
-          <span className="text-slate-500 dark:text-slate-400">{signed} signed up</span>
+          <span className="text-slate-500 dark:text-slate-400">
+            {paid} ordered, {signed} signed up
+          </span>
         </div>
-        <div className="mt-1.5 h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={paid}>
-          <div className="h-full rounded-full bg-[#0e9f55] transition-[width] duration-500" style={{ width: `${(paid / target) * 100}%` }} />
+        <div className="mt-1.5 h-2.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={target} aria-valuenow={into}>
+          <div className="h-full rounded-full bg-[#0e9f55] transition-[width] duration-500" style={{ width: `${(into / target) * 100}%` }} />
         </div>
         <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-1.5">{status}</p>
       </div>
@@ -150,7 +156,7 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
             <div className="rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3.5">
               <p className="text-[11px] font-bold text-amber-800 dark:text-amber-200">Ready to spend</p>
               <p className="text-2xl font-black text-slate-900 dark:text-white">{naira(balance)}</p>
-              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Tick the credit at checkout. It takes money off your items, never delivery.</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">Tick the credit at checkout. It takes money off your items.</p>
             </div>
 
             {live.length > 0 && (
@@ -172,25 +178,33 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
             )}
 
             <div className="space-y-2.5">
-              <p className="text-sm font-black text-slate-900 dark:text-white">Earn more credit</p>
-              <InviteCard phone={phone} />
-              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-sm font-black text-slate-900 dark:text-white">Win it in Games</p>
-                  <p className="text-[11px] text-slate-600 dark:text-slate-300">Finish in the top 3 of a reward week with enough points.</p>
+              <p className="text-sm font-black text-slate-900 dark:text-white">Two ways to win credit</p>
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-[#0e9f55] text-white text-xs font-black flex items-center justify-center">1</span>
+                <div className="min-w-0 flex-1">
+                  <InviteCard phone={phone} />
                 </div>
-                {!inGames && onOpenGames && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false);
-                      onOpenGames();
-                    }}
-                    className="h-9 px-3 shrink-0 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
-                  >
-                    Open Games
-                  </button>
-                )}
+              </div>
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 w-6 h-6 shrink-0 rounded-full bg-[#0e9f55] text-white text-xs font-black flex items-center justify-center">2</span>
+                <div className="min-w-0 flex-1 rounded-2xl border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-black text-slate-900 dark:text-white">Win it in Games</p>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300">Finish in the top 3 of a reward week with enough points.</p>
+                  </div>
+                  {!inGames && onOpenGames && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        onOpenGames();
+                      }}
+                      className="h-9 px-3 shrink-0 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold cursor-pointer"
+                    >
+                      Open Games
+                    </button>
+                  )}
+                </div>
               </div>
               <p className="text-[11px] text-slate-500 dark:text-slate-400">Credits from rewards run out at the end of the semester. Refund credits for a missing item never run out.</p>
             </div>

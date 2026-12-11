@@ -9,7 +9,7 @@ const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
 const day = (ms: number) => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 
 type Friend = { id: string; label: string; status: string; orderId: string; paidMs: number; joinedMs: number; total: number | null };
-type Row = { code: string; ownerPk: string; owner: string; friends: Friend[]; signed: number; paid: number; reward: null | { creditId: string; atMs: number; status: string } };
+type Row = { code: string; ownerPk: string; owner: string; friends: Friend[]; signed: number; paid: number; rewards: { creditId: string; n: number; atMs: number; status: string }[] };
 
 /**
  * Admin: who invited whom. Each inviter, their friends, whether the friend's first order was delivered (and what it came to),
@@ -39,8 +39,11 @@ export const AdminReferrals: React.FC<{ customers?: any[] }> = ({ customers = []
       ]);
       const ownerByCode = new Map<string, string>();
       ownersSnap.docs.forEach((d) => ownerByCode.set(String((d.data() as any).code), d.id));
-      const rewardByOwner = new Map<string, any>();
-      rewardsSnap.docs.forEach((d) => rewardByOwner.set(String((d.data() as any).ownerPk), d.data()));
+      const rewardsByOwner = new Map<string, any[]>();
+      rewardsSnap.docs.forEach((d) => {
+        const r: any = d.data();
+        rewardsByOwner.set(String(r.ownerPk), [...(rewardsByOwner.get(String(r.ownerPk)) || []), r]);
+      });
       const byCode = new Map<string, any[]>();
       joinsSnap.docs.forEach((d) => {
         const j: any = { id: d.id, ...d.data() };
@@ -63,15 +66,14 @@ export const AdminReferrals: React.FC<{ customers?: any[] }> = ({ customers = []
           friends.push({ id: j.id, label: who.get(j.id) || 'Games or new account', status: j.status, orderId: j.orderId || '', paidMs: Number(j.paidMs) || 0, joinedMs: Number(j.joinedMs) || 0, total });
         }
         const live = friends.filter((f) => f.status !== 'void' && f.id !== ownerPk);
-        const rw = rewardByOwner.get(ownerPk);
-        let reward: Row['reward'] = null;
-        if (rw) {
+        const rewards: Row['rewards'] = [];
+        for (const rw of (rewardsByOwner.get(ownerPk) || []).sort((x, y) => Number(x.n) - Number(y.n))) {
           const c = await getDoc(doc(db, 'credits', String(rw.creditId)));
-          reward = { creditId: String(rw.creditId), atMs: Number(rw.atMs) || 0, status: c.exists() ? String((c.data() as any).status) : 'missing' };
+          rewards.push({ creditId: String(rw.creditId), n: Number(rw.n) || 0, atMs: Number(rw.atMs) || 0, status: c.exists() ? String((c.data() as any).status) : 'missing' });
         }
-        out.push({ code, ownerPk, owner: who.get(ownerPk) || 'Unknown (not in the customers list)', friends, signed: live.length, paid: live.filter((f) => f.status === 'paid').length, reward });
+        out.push({ code, ownerPk, owner: who.get(ownerPk) || 'Unknown (not in the customers list)', friends, signed: live.length, paid: live.filter((f) => f.status === 'paid').length, rewards });
       }
-      out.sort((a, b) => Number(Boolean(b.reward)) - Number(Boolean(a.reward)) || b.paid - a.paid || b.signed - a.signed);
+      out.sort((a, b) => b.rewards.length - a.rewards.length || b.paid - a.paid || b.signed - a.signed);
       setRows(out);
     } catch (e: any) {
       setError(e?.message || 'Could not load. Check your connection and try again.');
@@ -117,7 +119,7 @@ export const AdminReferrals: React.FC<{ customers?: any[] }> = ({ customers = []
       {open && (
         <div className="space-y-2">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            A friend counts once their first order is delivered. At {REFERRAL_TARGET} friends the credit is given automatically, once per person per semester.
+            A friend counts once their first order is delivered. Every {REFERRAL_TARGET} friends a credit is given automatically, with no limit, and the count never resets.
           </p>
           <button type="button" onClick={load} disabled={busy} className={`${btn} text-[#0e9f55]`}>
             {busy ? 'Loading...' : 'Refresh'}
@@ -133,15 +135,19 @@ export const AdminReferrals: React.FC<{ customers?: any[] }> = ({ customers = []
                     {r.paid} of {REFERRAL_TARGET} ordered, {r.signed} signed up
                   </p>
                 </div>
-                {r.reward && (
-                  <div className="text-right">
-                    <p className="text-[11px] font-black text-[#0e9f55]">Reached {REFERRAL_TARGET} on {day(r.reward.atMs)}</p>
-                    <p className="text-[11px] text-slate-500">Credit: {r.reward.status}</p>
-                    {r.reward.status === 'active' && (
-                      <button type="button" onClick={() => cancelCredit(r.reward!.creditId)} className={`${btn} text-red-600 mt-1`}>
-                        Cancel credit
-                      </button>
-                    )}
+                {r.rewards.length > 0 && (
+                  <div className="text-right space-y-0.5">
+                    <p className="text-[11px] font-black text-[#0e9f55]">{r.rewards.length} {r.rewards.length === 1 ? 'credit' : 'credits'} earned</p>
+                    {r.rewards.map((w) => (
+                      <p key={w.creditId} className="text-[11px] text-slate-500">
+                        #{w.n} on {day(w.atMs)}: {w.status}
+                        {w.status === 'active' && (
+                          <button type="button" onClick={() => cancelCredit(w.creditId)} className="ml-1.5 text-red-600 font-bold cursor-pointer">
+                            Cancel
+                          </button>
+                        )}
+                      </p>
+                    ))}
                   </div>
                 )}
               </div>

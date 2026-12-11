@@ -99,14 +99,36 @@ export async function getMyCredits(phone: string): Promise<Credit[]> {
   }
 }
 
-/** The credit to use on an order: the usable one that runs out soonest. Pass the cart to skip credits that don't work there. */
-export function usableCredit(list: Credit[], nowMs = Date.now(), cart?: string): Credit | null {
-  return (
-    list
-      .filter((c) => creditState(c, nowMs) === 'active' && (!cart || creditWorksOn(c, cart)))
-      .sort((a, b) => a.expiresAtMs - b.expiresAtMs)[0] || null
-  );
+/** Credits that can be used now on this cart, soonest to run out first (then the smaller one) */
+export function usableCredits(list: Credit[], nowMs = Date.now(), cart?: string): Credit[] {
+  return list
+    .filter((c) => creditState(c, nowMs) === 'active' && (!cart || creditWorksOn(c, cart)))
+    .sort((a, b) => a.expiresAtMs - b.expiresAtMs || Number(a.value) - Number(b.value));
 }
+/** The soonest credit to run out that can be used on this cart */
+export function usableCredit(list: Credit[], nowMs = Date.now(), cart?: string): Credit | null {
+  return usableCredits(list, nowMs, cart)[0] || null;
+}
+export const MAX_CREDITS_PER_ORDER = 4;
+/**
+ * The credits to use on one order, up to 4. Soonest to run out first, and only credits that fit inside the items total,
+ * so nothing is wasted. If every credit is bigger than the items, the first one is used and the rest of it is lost.
+ */
+export function pickCredits(list: Credit[], itemTotal: number, nowMs = Date.now(), cart?: string): Credit[] {
+  const pool = usableCredits(list, nowMs, cart);
+  if (!pool.length || itemTotal <= 0) return [];
+  const picked: Credit[] = [];
+  let left = itemTotal;
+  for (const c of pool) {
+    if (picked.length >= MAX_CREDITS_PER_ORDER) break;
+    if (Number(c.value) <= left) {
+      picked.push(c);
+      left -= Number(c.value);
+    }
+  }
+  return picked.length ? picked : [pool[0]];
+}
+
 /** Total of the credits that can be spent right now */
 export const creditBalance = (list: Credit[], nowMs = Date.now()) =>
   list.filter((c) => creditState(c, nowMs) === 'active').reduce((t, c) => t + (Number(c.value) || 0), 0);
