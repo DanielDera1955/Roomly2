@@ -1,4 +1,5 @@
 import { NotifyBanner } from './NotifyBanner';
+import { phoneKey } from '../api.js';
 import React, { useState, useEffect } from 'react';
 import { NoPhoto } from './NoPhoto';
 import { OrderChat } from './OrderChat';
@@ -85,6 +86,19 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [currentOrder, setCurrentOrder] = useState<OrderRecord | null>(order);
+  // The customer's phone key, so alerts that are just for them (credit ready, referral credit) can find this phone
+  const [alertPk, setAlertPk] = useState('');
+  useEffect(() => {
+    let live = true;
+    if (currentOrder && currentOrder.phone) {
+      Promise.resolve(phoneKey(currentOrder.phone))
+        .then((k: string) => live && setAlertPk(k))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [currentOrder?.phone]);
   const [isSearching, setIsSearching] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
   const [advancing, setAdvancing] = useState(false);
@@ -397,7 +411,7 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
         {/* Content Body */}
         <div className="overflow-y-auto p-5 space-y-4 flex-1">
           {currentOrder && <InstallBanner variant="order" />}
-          {currentOrder && <NotifyBanner />}
+          {currentOrder && <NotifyBanner pk={alertPk} />}
           {/* Active Order Card */}
           {currentOrder ? (
             <div className="space-y-4">

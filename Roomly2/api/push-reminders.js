@@ -1,6 +1,8 @@
 // "Batch closes in 1 hour" alerts. Call this every 10 minutes from a scheduler (cron-job.org is free):
 //   GET https://<your site>/api/push-reminders   with header   Authorization: Bearer <CRON_SECRET>
-// Each reminder goes out once a day, in the 10 minutes after its time (Lagos time), to every phone that turned alerts on.
+// Each reminder goes out once a day, on the first call within 30 minutes after its time (Lagos time), to every phone that turned alerts on.
+// Two schedulers work well together: every 10 minutes with ?only=reminders (reminders only, a couple of reads per call, so they
+// go out within 10 minutes of their time), and every 30 minutes without it (reminders plus the Games jobs).
 // The switches, times and wording come from Admin > Alerts (settings/alerts); _push.js holds the defaults.
 // After the reminders it also runs the Games jobs (reward weeks, credits, alerts) through gamesTick(): a cheap check that
 // does the full run only when something is due. Reminders go first, so a slow Games run never delays them.
@@ -11,7 +13,8 @@ import { gamesTick } from './_games.js';
 
 // Days a batch does not run (0 = Sunday): lunch is off on Monday, dinner off on Sunday
 const OFF_DAYS = { lunch: [1], dinner: [0], room: [] };
-const WINDOW_MIN = 9;
+// Wide enough that a call every 30 minutes can never miss a reminder. Each one still goes out only once a day.
+const WINDOW_MIN = 30;
 
 export default async function handler(req, res) {
   const secret = process.env.CRON_SECRET;
@@ -48,6 +51,11 @@ export default async function handler(req, res) {
       const ok = await sendItems(docs.map((d) => ({ ref: d.ref, token: d.data().token, data: dataFor(r.title, body, `roomly-${kind}`) })));
       if (!forced) await logPush(db, `${dateKey}_${kind}`, { sent: ok, total: docs.length });
       out.sent.push(`${kind}: ${ok} of ${docs.length}`);
+    }
+    // ?only=reminders: a frequent reminders-only call that leaves the heavier Games jobs to the slower schedule
+    if (String(req.query?.only || '') === 'reminders') {
+      res.json(out);
+      return;
     }
     // Games: reward weeks start at the next 12:00AM after a game fills, and credits are issued when a week closes
     try {
