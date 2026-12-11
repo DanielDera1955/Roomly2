@@ -47,8 +47,7 @@ export function creditSource(c: { kind?: string; reason?: string }): string {
 /** Short name for the checkout line */
 export const creditShortName = (c: { kind?: string }) => (c.kind === 'admin' ? 'Roomly' : c.kind === 'referral' ? 'Referral' : 'Games');
 /** Where a credit works, in one line */
-export const creditWhere = (c: { kind?: string }) =>
-  c.kind === 'admin' ? 'Works on every order.' : 'Works on Outside Food and Outside Store items.';
+export const creditWhere = (_c?: { kind?: string }) => 'Works on Outside Food and Outside Store items, not Canteen Items.';
 
 /**
  * The end of the semester, for a credit that is being issued. Reads the Games season (the same date you set in the Games admin).

@@ -2447,8 +2447,7 @@ export async function createOrder(orderPayload) {
     if (lateFood && !foodLateAvailable(opt)) throw new Error('Late orders for this batch have closed. Please refresh the page and choose the next batch.');
   }
   const deliveryFee = isExpress ? EXPRESS_FEE : deliveryFeeFor(subtotal, hasOutside, (orderPayload.items || []).some((i) => isBagOfWater(i.name)), lateFood);
-  // Credits: a fixed amount off the items, up to 4 on one order. Reward credits (Games, referral) work on Outside Food and
-  // Outside Store items; Roomly credits (given by hand, like a refund for a missing item) work on every cart.
+  // Credits: a fixed amount off the items, up to 4 on one order. They work on every cart except Canteen Items.
   // Every credit is marked used in the same save as the order; the security rules check each one again.
   let creditApplied = 0;
   const creditRefs = [];

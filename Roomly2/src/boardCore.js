@@ -356,12 +356,11 @@ export function creditExpiryMs(fromMs, semesterEndMs) {
   return end > Number(fromMs) ? end : Number(fromMs) + CREDIT_HOURS * 3600000;
 }
 /**
- * Where a credit can be spent. Roomly credits (given by hand, like a refund for a missing item) work on every cart.
- * Reward credits (Games, challenge, referral) work only on outside food and outside store items.
+ * Where a credit can be spent: every cart except Canteen Items (Roomly makes no profit on canteen items).
+ * This holds for every kind of credit, including a refund credit given by hand.
  */
 export function creditWorksOn(c, cart) {
-  if (c && c.kind === 'admin') return cart === 'inside' || cart === 'food' || cart === 'store';
-  return cart === 'food' || cart === 'store';
+  return Boolean(cart) && cart !== 'inside';
 }
 /** Referral reward: this many invited friends must each have a delivered order */
 export const REFERRAL_TARGET = 7;

@@ -9,7 +9,7 @@ const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
 const input =
   'w-full h-10 px-3 text-xs bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0e9f55]';
 
-/** Admin: give one phone number a Roomly credit (a missed item, a mistake, an event). It takes money off items on any order (Outside Food, Outside Store and Canteen Items). */
+/** Admin: give one phone number a Roomly credit (a missed item, a mistake, an event). It takes money off items on Outside Food and Outside Store orders, not on Canteen Items. */
 export const AdminGiveCredit: React.FC<{ customers?: any[] }> = ({ customers = [] }) => {
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState('');
@@ -56,7 +56,7 @@ export const AdminGiveCredit: React.FC<{ customers?: any[] }> = ({ customers = [
       {open && (
         <div className="space-y-2">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            For a missed item, a mistake or an event. The customer sees it in their credits and can tick it at checkout on any order. It takes money off items only, never delivery, and one credit is used in full per order.
+            For a missed item, a mistake or an event. The customer sees it in their credits and can tick it at checkout on Outside Food and Outside Store orders. It takes money off items only, never delivery, and one credit is used in full per order.
           </p>
           <input className={input} inputMode="tel" placeholder="Customer phone number" value={phone} onChange={(e) => setPhone(e.target.value)} />
           <input className={input} inputMode="numeric" placeholder="Amount in naira, e.g. 300" value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, ''))} />

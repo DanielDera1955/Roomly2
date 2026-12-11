@@ -16,7 +16,7 @@ service cloud.firestore {
       return signedIn() &&
         exists(/databases/$(database)/documents/staff/$(request.auth.token.email));
     }
-    // Credits on an order (up to 4). Each one must be marked used by this same save, on a cart where it works.
+    // Credits on an order (up to 4). Each one must be marked used by this same save, on any cart except Canteen Items.
     function creditDoc(cid) {
       return getAfter(/databases/$(database)/documents/credits/$(cid)).data;
     }
@@ -24,7 +24,7 @@ service cloud.firestore {
       return existsAfter(/databases/$(database)/documents/credits/$(cid))
         && creditDoc(cid).status == 'used'
         && creditDoc(cid).usedOrderId == orderId
-        && (cart in ['food', 'store'] || (cart == 'inside' && creditDoc(cid).get('kind', '') == 'admin'));
+        && cart != '' && cart != 'inside';
     }
     function creditVal(ids, i) {
       return ids.size() > i ? creditDoc(ids[i]).value : 0;
@@ -953,8 +953,7 @@ service cloud.firestore {
         && request.resource.data.paymentStatus == 'unpaid'
         && request.resource.data.deliveryFee in [300, 390, 400, 500, 800, 1000, 1200, 1500]
         && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0) - request.resource.data.get('deliveryDiscount', 0)
-        // Credits: a fixed amount off the items, up to 4 on one order. Reward credits (Games, referral) work on Outside Food and
-        // Outside Store items; Roomly credits (given by hand) on every cart.
+        // Credits: a fixed amount off the items, up to 4 on one order. They work on every cart except Canteen Items.
         && ((request.resource.data.get('creditId', '') == '' && request.resource.data.get('creditApplied', 0) == 0)
             || (request.resource.data.get('creditId', '') != ''
                 && request.resource.data.creditApplied > 0
