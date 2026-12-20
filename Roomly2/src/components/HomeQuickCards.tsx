@@ -163,7 +163,9 @@ export const HomeQuickCards: React.FC<{
   onOpenContacts?: () => void;
   /** Open the Campus guide page (its card shows once the admin has added tips) */
   onOpenGuide?: () => void;
-}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts, onOpenGuide }) => {
+  /** Holiday mode: the three delivery rows say "On break" */
+  onBreak?: boolean;
+}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts, onOpenGuide, onBreak = false }) => {
   const [contactGroups, setContactGroups] = useState<string[]>([]);
   useEffect(() => subscribeCampusContacts((d: any) => setContactGroups(visibleGroups(d).map((g: any) => g.name))), []);
   const [guideTitles, setGuideTitles] = useState<string[]>([]);
@@ -196,7 +198,7 @@ export const HomeQuickCards: React.FC<{
       <p className="px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 dark:text-slate-500">Delivered to you</p>
       <div className="space-y-2.5">
         {rows.map((id) => {
-          const { pill, tone } = shortStatus(id, now, storeOpensAtMs);
+          const { pill, tone } = onBreak ? { pill: 'On break', tone: 'next' as const } : shortStatus(id, now, storeOpensAtMs);
           const photo = broken[id] ? productPhotoFor(id, products) : CARD_PHOTO[id];
           const Icon = FALLBACK_ICON[id];
           return (

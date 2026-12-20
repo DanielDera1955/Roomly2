@@ -1,6 +1,7 @@
 import { HEARD_OPTIONS, HEARD_ASK_NAME, getHeardFrom, setHeardFrom, getHeardName, setHeardName } from '../tracking.js';
 import React, { useState, useEffect, useRef } from 'react';
 import { NoPhoto } from './NoPhoto';
+import { HolidayCard } from '../holiday';
 import {
   X,
   Plus,
@@ -26,6 +27,8 @@ import { isValidNigerianPhone, isValidPin, normalizePhone, getFreeDeliveryState 
 interface CartSheetProps {
   /** When this cart's section starts taking orders (ms). Before then the cart is kept but can't be paid. 0 = open now. */
   startsAtMs?: number;
+  /** Holiday mode: checkout is closed and this notice shows instead */
+  holiday?: { text: string } | null;
   /** Food cart items whose dish is not on the batch now taking orders (lunch or dinner) */
   offMenuIds?: string[];
   /** "Lunch batch" / "Dinner batch": the food batch now taking orders */
@@ -124,8 +127,10 @@ export const CartSheet: React.FC<CartSheetProps> = ({
   startsAtMs = 0,
   offMenuIds = [],
   foodBatchName = '',
+  holiday = null,
 }) => {
   if (!isOpen) return null;
+  const onBreak = Boolean(holiday);
   const notStarted = startsAtMs > Date.now();
   const startsText = notStarted ? new Date(startsAtMs).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }) : '';
   const sectionName = cart === 'inside' ? 'Inside school delivery' : cart === 'store' ? 'Outside store delivery' : 'Delivery';
@@ -346,6 +351,10 @@ export const CartSheet: React.FC<CartSheetProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage('');
+    if (onBreak) {
+      setErrorMessage(holiday?.text || 'Roomly is on break.');
+      return;
+    }
     if (notStarted) {
       setErrorMessage(`${sectionName} starts ${startsText}. Your cart is saved, come back then to order.`);
       return;
@@ -1490,7 +1499,9 @@ export const CartSheet: React.FC<CartSheetProps> = ({
           )}
 
           {/* Submit Button (before this section starts: a notice instead, the cart stays saved) */}
-          {notStarted ? (
+          {onBreak ? (
+            <HolidayCard text={holiday?.text || ''} compact />
+          ) : notStarted ? (
             <div className="p-3.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 space-y-1">
               <strong className="block text-sm">{sectionName} starts {startsText}.</strong>
               <span className="block">Your cart is saved on this phone, so come back then to order. Prices are still being updated and may change before then.</span>

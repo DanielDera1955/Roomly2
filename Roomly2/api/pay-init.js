@@ -1,6 +1,7 @@
 // POST /api/pay-init  { orderId, batch?, provider? }
 // Starts a Paystack payment for one order. The amount always comes from the saved order, never from the phone.
 import { adminDb, paystack, json, validOrderId } from './_paystack.js';
+import { holidayInfo } from './_holiday.js';
 
 const lagosDay = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Lagos' }).format(d);
 const clean = (v) => (typeof v === 'string' ? v.slice(0, 80) : '');
@@ -21,6 +22,11 @@ export async function POST(request) {
     if (o.status === 'Cancelled') return json({ error: 'This order was cancelled.' }, 409);
     if (o.createdAt && lagosDay(new Date(o.createdAt)) < lagosDay(new Date())) {
       return json({ error: 'This order expired at the end of the day it was placed. Please place a new order.' }, 409);
+    }
+    // Holiday mode: no new payments, except for an order placed before it was switched on
+    const hol = await holidayInfo(db);
+    if (hol.active && !(o.createdAt && String(o.createdAt) < hol.startedAt)) {
+      return json({ error: hol.message || 'Roomly is on break, so payments are closed for now. Your cart stays saved.' }, 409);
     }
     const amount = Math.round(Number(o.totalAmount || 0) * 100);
     if (!(amount >= 100)) return json({ error: 'This order has no amount to pay.' }, 409);

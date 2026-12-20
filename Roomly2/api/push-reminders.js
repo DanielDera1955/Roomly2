@@ -10,6 +10,7 @@
 import { adminDb } from './_paystack.js';
 import { alertSettings, allTokenDocs, sendItems, dataFor, lagosNow, lagosDateKey, logPush } from './_push.js';
 import { gamesTick } from './_games.js';
+import { holidayOn } from './_holiday.js';
 
 // Days a batch does not run (0 = Sunday): lunch is off on Monday, dinner off on Sunday
 const OFF_DAYS = { lunch: [1], dinner: [0], room: [] };
@@ -25,13 +26,21 @@ export default async function handler(req, res) {
   const out = { sent: [], skipped: [], errors: [] };
   try {
     const db = adminDb();
+    // Holiday mode: no batch reminders and no push alerts. The Games jobs still run quietly so weeks close and credits are issued.
+    const onBreak = await holidayOn(db);
+    if (onBreak && String(req.query?.only || '') === 'reminders') {
+      out.skipped.push('holiday mode: reminders are off');
+      res.json(out);
+      return;
+    }
     const cfg = await alertSettings(db);
     const lagos = lagosNow();
     const weekday = lagos.getUTCDay();
     const minNow = lagos.getUTCHours() * 60 + lagos.getUTCMinutes();
     const dateKey = lagosDateKey();
     const forced = String(req.query?.force || ''); // ?force=lunch sends one now (testing)
-    for (const kind of Object.keys(OFF_DAYS)) {
+    if (onBreak) out.skipped.push('holiday mode: batch reminders are off');
+    for (const kind of onBreak ? [] : Object.keys(OFF_DAYS)) {
       const r = cfg[kind];
       // Sunday lunch closes an hour later than the other days, so its reminder goes out an hour later too
       const sunday = kind === 'lunch' && weekday === 0;
@@ -59,7 +68,7 @@ export default async function handler(req, res) {
     }
     // Games: reward weeks start at the next 12:00AM after a game fills, and credits are issued when a week closes
     try {
-      const g = await gamesTick(db);
+      const g = await gamesTick(db, Date.now(), { quiet: onBreak });
       out.games = g.ran ? { ran: true, why: g.why, issued: g.issued, scheduled: g.scheduled, held: g.held, errors: g.errors, leaders: g.leaders } : { ran: false, held: g.held, errors: g.errors, leaders: g.leaders };
     } catch (e) {
       out.errors.push(`games: ${String((e && e.message) || e)}`);

@@ -62,6 +62,7 @@ import { ReorderRow } from './components/ReorderRow';
 import { RequestTab, RequestSide, RequestItemInput } from './components/RequestTab';
 import { FloatingCartBar } from './components/FloatingCartBar';
 import { CartSheet } from './components/CartSheet';
+import { useHoliday, HolidayCard } from './holiday';
 import { OrderTrackerModal } from './components/OrderTrackerModal';
 import { ArrivalBar } from './components/ArrivalBar';
 import { RankUpBar } from './components/RankUpBar';
@@ -347,6 +348,7 @@ export default function App() {
   const [requests, setRequests] = useState<Record<string, any>>({});
   const [requestPrefill, setRequestPrefill] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const holiday = useHoliday();
   // Three carts: inside (runner), outside store items, outside cooked food and drinks
   const [cartKind, setCartKind] = useState<CartKind>('inside');
 
@@ -1556,7 +1558,13 @@ export default function App() {
           {/* Choice screen: the first thing under the hero. A card opens that section below. */}
           {!sectionOpen && (
           <div id="home-choices" className="scroll-mt-16">
+          {holiday.active && (
+            <div className="mb-3">
+              <HolidayCard text={holiday.text} />
+            </div>
+          )}
           <HomeQuickCards
+            onBreak={holiday.active}
             session={{ phone, pin }}
             onOpenGames={(game?: string) => setGamesOpen({ game })}
             onOpenContacts={() => setContactsOpen(true)}
@@ -1674,7 +1682,8 @@ export default function App() {
           </div>
 
           {/* Batch card first: it tells the student if they can still order */}
-          {selectedTab !== 'hub' && <DeliveryPromiseBanner mode={sourceMode} tab={lastGroup} storeOpensAtMs={storeLocked ? storeOpensMs : 0} />}
+          {selectedTab !== 'hub' &&
+            (holiday.active ? <HolidayCard text={holiday.text} /> : <DeliveryPromiseBanner mode={sourceMode} tab={lastGroup} storeOpensAtMs={storeLocked ? storeOpensMs : 0} />)}
 
           {/* Before inside delivery launches: say when it starts (Hostel Hub works already) */}
           {sourceMode === 'inside' && selectedTab !== 'hub' && clockMs < INSIDE_LAUNCH_MS && (
@@ -1912,6 +1921,7 @@ export default function App() {
 
         {/* Cart & Checkout Sheet (delivery fee, basket nudge, water add-on, no-cancellation check) */}
         <CartSheet
+          holiday={holiday.active ? { text: holiday.text } : null}
           startsAtMs={startsAtFor(cartKind)}
           isOpen={isCartOpen}
           onClose={() => setIsCartOpen(false)}

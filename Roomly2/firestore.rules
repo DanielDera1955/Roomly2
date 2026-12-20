@@ -50,6 +50,20 @@ service cloud.firestore {
     function isOperator(kind) { return hasStaffDoc() && staffRole() == kind; }
     function isStaff() { return isAdmin() || isRunner(); }
 
+    // Holiday mode (adminControl/holiday): ON only while on == true and the optional return time has not passed.
+    // While it is on, no new orders can be placed. An order placed before it was switched on can still get its
+    // "I have made payment" tap, so a student who already transferred is never left unrecorded.
+    function holidayOn() {
+      return exists(/databases/$(database)/documents/adminControl/holiday)
+        && get(/databases/$(database)/documents/adminControl/holiday).data.get('on', false) == true
+        && (get(/databases/$(database)/documents/adminControl/holiday).data.get('returnAtMs', 0) == 0
+            || request.time.toMillis() < get(/databases/$(database)/documents/adminControl/holiday).data.get('returnAtMs', 0));
+    }
+    function placedBeforeHoliday(createdAt) {
+      return createdAt is string
+        && createdAt < get(/databases/$(database)/documents/adminControl/holiday).data.get('startedAt', '');
+    }
+
     // ---------- activity log: everyone signed in as staff writes their own entries, only the admin reads ----------
     match /activity/{id} {
       allow read: if isAdmin();
@@ -950,6 +964,8 @@ service cloud.firestore {
         && request.resource.data.runnerId == ''
         // Numbers banned from Roomly can't order
         && !exists(/databases/$(database)/documents/hubBans/$(request.resource.data.phone))
+        // Holiday mode: no new orders while it is on
+        && !holidayOn()
         && request.resource.data.paymentStatus == 'unpaid'
         && request.resource.data.deliveryFee in [300, 390, 400, 500, 800, 1000, 1200, 1500]
         && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0) - request.resource.data.get('deliveryDiscount', 0)
@@ -988,7 +1004,8 @@ service cloud.firestore {
              || resource.data.get('payTo', null) == null)
          && resource.data.paymentStatus == 'unpaid'
          && request.resource.data.paymentStatus == 'payment_sent'
-         && request.resource.data.payReady == true) ||
+         && request.resource.data.payReady == true
+         && (!holidayOn() || placedBeforeHoliday(resource.data.get('createdAt', '')))) ||
         // (Gate to room pickup was removed: students collect outside orders at the gate)
         // Customers may cancel a gate pickup no runner has accepted for 10 minutes (they collect it at the gate)
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['gatePickup', 'history'])

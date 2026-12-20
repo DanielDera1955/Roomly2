@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { TrendingUp } from 'lucide-react';
 import { playChime } from '../sound';
+import { holidayActiveNow } from '../holiday';
 import { getRises, clearRises, onRises, checkLeagueRise, type LeagueRise } from '../leagueRise';
 
 /** Same colour as the arrival bar */
@@ -38,7 +39,9 @@ export const RankUpBar: React.FC<{ onOpenGames: (game?: string) => void }> = ({ 
     const fresh = rises.filter((r) => !rung.current[r.id]);
     if (!fresh.length) return;
     fresh.forEach((r) => (rung.current[r.id] = true));
-    const ring = () => playChime('order');
+    const ring = () => {
+      if (!holidayActiveNow()) playChime('order');
+    };
     if (touched) {
       ring();
       return;

@@ -22,6 +22,7 @@ import {
 } from '../api.js';
 import { slotsForDay, outsideArriveByFor, INSIDE_ORDER_BY_MIN, INSIDE_ARRIVE_BY_MIN, foodLateOrderByMin } from '../config';
 import { playChime } from '../sound';
+import { useHoliday } from '../holiday';
 import { subscribeShopApplications, subscribeShopReports, dismissShopReport } from '../shopsAdmin.js';
 import { OrderRecord, operatorReportsOf } from '../types';
 
@@ -118,6 +119,8 @@ export const AdminActionBoard: React.FC = () => {
   const [nowMs, setNowMs] = useState(Date.now());
   const [tab, setTab] = useState<'action' | 'good' | null>(null);
   const lastRed = useRef<number | null>(null);
+  const holiday = useHoliday();
+  const onBreak = holiday.active;
 
   useEffect(() => subscribeOrders((list: OrderRecord[]) => setOrders(list || [])), []);
   useEffect(() => subscribeFeedbackMessages((list: any[]) => setMessages(list || [])), []);
@@ -378,6 +381,12 @@ export const AdminActionBoard: React.FC = () => {
   );
   if (!heldOps.length && !lateHeld.length) items.push({ id: 'vendor-sw-ok', level: 'green', title: 'Vendor switches: every vendor is on and taking orders' });
 
+  // ---------- Holiday mode: batch countdowns go quiet (payments, messages and requests still show) ----------
+  if (onBreak) {
+    for (let i = items.length - 1; i >= 0; i--) if (items[i].id.startsWith('batch-')) items.splice(i, 1);
+    items.push({ id: 'holiday-on', level: 'green', title: 'Holiday mode is ON: batch countdowns, reminders and alert sounds are off' });
+  }
+
   // ---------- sort and split ----------
   const rank: Record<Level, number> = { red: 0, amber: 1, grey: 2, green: 3 };
   items.sort((a, b) => rank[a.level] - rank[b.level]);
@@ -389,9 +398,9 @@ export const AdminActionBoard: React.FC = () => {
 
   // A new red alert makes a sound (while admin is open)
   useEffect(() => {
-    if (lastRed.current !== null && reds > lastRed.current) playChime('order');
+    if (lastRed.current !== null && reds > lastRed.current && !onBreak) playChime('order');
     lastRed.current = reds;
-  }, [reds]);
+  }, [reds, onBreak]);
 
   const tone: Record<Level, string> = {
     red: 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 dark:border-rose-800 text-rose-900 dark:text-rose-200',

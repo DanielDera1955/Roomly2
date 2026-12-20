@@ -2401,8 +2401,23 @@ export async function getFreeDeliveryState(phone) {
   }
 }
 
+import { holidayActive, holidayText } from './holidayCore.js';
+
+/** Holiday mode: stop a new order before it is written (the security rules refuse it too, this gives a clear message) */
+async function assertNotOnHoliday() {
+  let h = null;
+  try {
+    const s = await getDoc(doc(db, 'adminControl', 'holiday'));
+    h = s.exists() ? s.data() : null;
+  } catch (e) {
+    return; // offline or unreadable: the security rules still decide
+  }
+  if (holidayActive(h)) throw new Error(holidayText(h));
+}
+
 export async function createOrder(orderPayload) {
   if (DEMO) return demoCreateOrder(orderPayload);
+  await assertNotOnHoliday();
   const phone = normalizePhone(orderPayload.phone);
   const pin = orderPayload.pin;
   if (!isValidNigerianPhone(phone)) throw new Error('Invalid phone number');

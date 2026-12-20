@@ -44,6 +44,7 @@ import { Product, FoodExtraOption, PRESET_PRODUCT_IMAGES, StoreKey, STORE_LABEL,
 import { AdminHub } from './AdminHub';
 import { AdminLeague } from './AdminLeague';
 import { AdminAlerts } from './AdminAlerts';
+import { AdminHoliday } from './AdminHoliday';
 import { AdminShops, useNewShopApplications } from './AdminShops';
 import { AdminContacts } from './AdminContacts';
 import { AdminGuide } from './AdminGuide';
@@ -806,6 +807,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
 
       {/* Main Container */}
       <div className="p-4 space-y-4 max-w-[540px] mx-auto">
+        {/* ================= HOLIDAY MODE: on every tab, so it is never forgotten ================= */}
+        <AdminHoliday />
+
         {/* ================= ACTION NEEDED: always first, on every tab ================= */}
         <AdminActionBoard />
 

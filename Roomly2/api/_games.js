@@ -14,7 +14,7 @@
 // credits exist, so a late or double run never pays anyone twice.
 import crypto from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
-import { alertSettings, sendItems, dataFor, fill, GAME_LABELS, pkByGid, tokenDocsForPks, logPush, lagosDateKey } from './_push.js';
+import { alertSettings, sendItems as realSendItems, dataFor, fill, GAME_LABELS, pkByGid, tokenDocsForPks, logPush, lagosDateKey } from './_push.js';
 import {
   computeRows,
   rewardWinners,
@@ -35,6 +35,13 @@ import {
   DISPUTE_HOURS,
   creditExpiryMs,
 } from '../src/boardCore.js';
+
+// Holiday mode: the jobs still run (weeks close, credits are issued) but no push alerts go out
+let QUIET = false;
+export function setQuiet(v) {
+  QUIET = Boolean(v);
+}
+const sendItems = async (items) => (QUIET ? 0 : realSendItems(items));
 
 const HOUR = 3600000;
 const phoneKeyOf = (phone) => crypto.createHash('sha256').update('roomly-phone:' + phone).digest('hex');
@@ -151,7 +158,8 @@ export async function recheckHeldCredits(db, now, out) {
 }
 
 /** The 10-minute entry point: cheap check first, then the full run only when needed */
-export async function gamesTick(db, now = Date.now()) {
+export async function gamesTick(db, now = Date.now(), opts = {}) {
+  QUIET = Boolean(opts && opts.quiet);
   const out = { ran: false, issued: [], scheduled: [], champions: [], held: [], errors: [] };
   try {
     out.leaders = await refreshLeaders(db, now);
