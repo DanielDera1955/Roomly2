@@ -967,7 +967,7 @@ service cloud.firestore {
         // Holiday mode: no new orders while it is on
         && !holidayOn()
         && request.resource.data.paymentStatus == 'unpaid'
-        && request.resource.data.deliveryFee in [300, 390, 400, 500, 800, 1000, 1200, 1500]
+        && request.resource.data.deliveryFee in [300, 390, 400, 500, 600, 800, 1000, 1200, 1500]
         && request.resource.data.totalAmount == request.resource.data.subtotal + request.resource.data.deliveryFee - request.resource.data.get('creditApplied', 0) - request.resource.data.get('deliveryDiscount', 0)
         // Credits: a fixed amount off the items, up to 4 on one order. They work on every cart except Canteen Items.
         && ((request.resource.data.get('creditId', '') == '' && request.resource.data.get('creditApplied', 0) == 0)
@@ -978,6 +978,8 @@ service cloud.firestore {
         // The phones counter doc (id = hash of the phone, sent as pk) must be new or unused, and this same save marks it used by this order.
         && (request.resource.data.get('deliveryDiscount', 0) == 0
             || (request.resource.data.deliveryDiscount == 500
+                // Canteen orders never get free delivery
+                && request.resource.data.get('cart', '') in ['store', 'food']
                 && request.resource.data.get('express', null) == null
                 && request.resource.data.get('pk', '') != ''
                 && (!exists(/databases/$(database)/documents/phones/$(request.resource.data.pk))
@@ -1022,7 +1024,7 @@ service cloud.firestore {
          && resource.data.express.status == 'requested'
          && resource.data.paymentStatus == 'unpaid'
          && request.resource.data.express.status == 'cancelled'
-         && request.resource.data.deliveryFee in [390, 500]
+         && request.resource.data.deliveryFee in [390, 500, 600]
          && request.resource.data.totalAmount == resource.data.subtotal + request.resource.data.deliveryFee) ||
         // Express: the student taps "Received" (only the time they received it changes)
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['express', 'history'])

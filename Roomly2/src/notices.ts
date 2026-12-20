@@ -152,7 +152,7 @@ export function useNotices(phone: string, enabled: boolean) {
         key: 'free-first-delivery',
         personal: false,
         title: 'Your first delivery is free',
-        text: 'Your first order has free delivery (₦500 off). It is applied automatically at checkout. A late-order fee is still paid.',
+        text: 'Your first outside food or store order has ₦500 off delivery. It is applied automatically at checkout. Canteen orders and late-order fees are paid as normal.',
         atMs: 1,
         endMs: nowMs + 3650 * 86400000,
       });

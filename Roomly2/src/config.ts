@@ -123,8 +123,9 @@ export const isOutsideSource = (s?: string) => s === 'outside' || s === 'food';
 
 export const PRICING = {
   schoolMargin: 0, // canteen items (bought inside school): no margin for now. Raise it here when demand is clear, then use Admin > Products > Reprice canteen items
-  outsideMargin: 0.18, // outside-school items costing under outsideBigFrom
-  outsideBigMargin: 0.12, // outside-school items costing outsideBigFrom or more
+  foodMargin: 0.3, // outside cooked food and drinks from a food vendor (from 20 Dec 2026; was 18%)
+  outsideMargin: 0.25, // outside store items costing under outsideBigFrom (from 20 Dec 2026; was 18%)
+  outsideBigMargin: 0.15, // outside store items costing outsideBigFrom or more, per single item (from 20 Dec 2026; was 12%)
   outsideBigFrom: 10000,
 };
 
@@ -145,10 +146,10 @@ export const BEHIND_EVERY_ORDER: { count: number; label: string }[] = [
 /** Outside delivery to the school gate: ₦1,000 normal price (shown crossed out while the discount is on) */
 export const OUTSIDE_DELIVERY_FEE = 1000;
 /** Discounted price for outside delivery while OUTSIDE_DISCOUNT_ON is true */
-export const OUTSIDE_LAUNCH_FEE = 500;
+export const OUTSIDE_LAUNCH_FEE = 800;
 /**
  * The delivery discount switch. It has no end date: it stays on until this is set to false by hand.
- * true  = outside delivery ₦500 (₦1,000 crossed out), late food delivery ₦1,000.
+ * true  = outside delivery ₦800 (₦1,000 crossed out), late food delivery ₦1,000.
  * false = outside delivery ₦1,000, late food delivery ₦1,200.
  */
 export const OUTSIDE_DISCOUNT_ON = true;
@@ -171,7 +172,7 @@ export const CART_LABEL: Record<CartKind, string> = {
 /** Daily settlement: a day must be cleared before this hour the next morning */
 export const SETTLE_BY_HOUR = 6;
 /**
- * Inside runners (from 2 Nov 2026): the runner keeps the delivery fee (₦500, or ₦600 on express)
+ * Inside runners (from 2 Nov 2026): the runner keeps the delivery fee (₦600, or ₦600 on express)
  * plus what they spent on the items, and owes Roomly the item margin.
  * Orders placed before RUNNER_PAY_CHANGE_MS keep the old rule: runners kept 30% of the profit.
  */
@@ -277,8 +278,9 @@ const roundUp10 = (n: number) => Math.ceil((n - 0.000001) / 10) * 10;
 export function sellingPrice(cost: number, source: ProductSource = 'school'): number {
   if (!cost || cost <= 0) return 0;
   if (!isOutsideSource(source)) return roundUp10(cost * (1 + PRICING.schoolMargin));
+  if (source === 'food') return roundUp10(cost * (1 + PRICING.foodMargin));
   if (cost >= PRICING.outsideBigFrom) return roundUp10(cost * (1 + PRICING.outsideBigMargin));
-  // Under the big-item line: 18%, but never more than the price of a big item,
+  // Under the big-item line: 25%, but never more than the price of a big item,
   // so an item costing 9,999 can't sell for more than one costing 10,000.
   const capped = Math.min(cost * (1 + PRICING.outsideMargin), PRICING.outsideBigFrom * (1 + PRICING.outsideBigMargin));
   return roundUp10(capped);
@@ -611,17 +613,19 @@ export const startLabel = (opt: BatchOption): string => {
 };
 
 /**
- * Inside school: a flat ₦500 on every order (the runner's pay). Outside-school items: ₦800.
+ * Inside school: a flat ₦600 on every order (the runner's pay). Outside-school items: ₦800.
  * small/large are kept equal so older screens that compare them stay quiet.
  */
 /**
- * Free first delivery: a phone number's first order has the standard delivery fee (₦500) free.
+ * Free first delivery: a phone number's first order has ₦500 off the delivery fee, on outside (food and store) orders only.
+ * Canteen orders always pay their delivery fee, because Roomly makes no margin on canteen items.
  * A late-order fee or express is not covered (the student pays the difference). Set the switch to false to stop it.
  */
 export const FREE_FIRST_DELIVERY_ON = true;
 export const FREE_DELIVERY_VALUE = 500;
 
-export const DELIVERY_FEES = { small: 500, large: 500, threshold: 4000 };
+// Canteen (inside school) delivery: a flat ₦600 on every order, from 20 Dec 2026 (was ₦500). The runner keeps it, and it is never discounted.
+export const DELIVERY_FEES = { small: 600, large: 600, threshold: 4000 };
 /** A bag of water, by name: it has "bag" and "water" in it (for example "Sachet Water (Full Bag of 20)") */
 export const isBagOfWater = (name?: string): boolean => /bag/i.test(name || '') && /water/i.test(name || '');
 export function deliveryFeeFor(itemTotal: number, hasOutside: boolean = false, hasBagOfWater: boolean = false, lateFood: boolean = false): number {

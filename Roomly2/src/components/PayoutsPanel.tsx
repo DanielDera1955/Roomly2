@@ -8,7 +8,7 @@ const dayText = (iso?: string) =>
   iso ? new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
 
 /**
- * Admin: who Roomly owes for delivered orders it collected (runners: item cost + ₦500; stores: item cost + ₦500 transport).
+ * Admin: who Roomly owes for delivered orders it collected (runners: item cost + ₦600; stores: item cost + ₦500 transport).
  * Amounts can be corrected before paying (an out-of-stock item the runner didn't buy, say).
  */
 export const PayoutsPanel: React.FC = () => {
@@ -104,7 +104,7 @@ export const PayoutsPanel: React.FC = () => {
         <span className="text-xs font-bold text-slate-500">{pending.length ? `${naira(totalDue)} due` : 'Nothing due'}</span>
       </div>
       <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
-        Delivered orders Roomly collected for. Runners get item cost + ₦500 delivery, stores get item cost + ₦500 transport. Correct an amount if
+        Delivered orders Roomly collected for. Runners get item cost + ₦600 delivery, stores get item cost + ₦500 transport. Correct an amount if
         something wasn't bought, send the money, then tap Mark paid.
       </p>
 

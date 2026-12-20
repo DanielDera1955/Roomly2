@@ -41,7 +41,7 @@ const steps = (kind: 'store' | 'food'): Step[] => [
   },
 ];
 
-/** Runners: inside orders to the room, batches and express, ₦500 per delivery */
+/** Runners: inside orders to the room, batches and express, ₦600 per delivery */
 const runnerSteps: Step[] = [
   { title: 'Add your payment account', text: 'Students pay you directly. Until your account is added, you cannot take orders.' },
   {
@@ -63,7 +63,7 @@ const runnerSteps: Step[] = [
   { title: 'Products and requests', text: 'You can change inside prices, add products, and send a price when a student requests something not listed.' },
   {
     title: 'How you earn',
-    text: 'You keep the ₦500 delivery fee on every order (₦600 on express) plus what you spent on the items. The small margin on each item is Roomly\'s, and that is what you settle.',
+    text: 'You keep the ₦600 delivery fee on every order plus what you spent on the items. The small margin on each item is Roomly\'s, and that is what you settle.',
   },
   {
     title: 'Settle at the end of the day',

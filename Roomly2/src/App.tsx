@@ -1852,7 +1852,7 @@ export default function App() {
             href="#join"
             className="cursor-pointer w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-bold text-[#0b8044] dark:text-[#0e9f55]"
           >
-            <span>Earn ₦500 per delivery. Become a Roomly runner</span>
+            <span>Earn ₦600 per delivery. Become a Roomly runner</span>
             <ChevronRight className="w-4 h-4 shrink-0" />
           </a>
           {/* Feedback: a short form that lands in Admin > Feedback */}

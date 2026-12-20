@@ -185,7 +185,7 @@ export const BecomeRunner: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         {/* Header */}
         <header className="rounded-3xl bg-[#0e9f55] text-white p-5 space-y-3">
           <h1 className="text-2xl font-black leading-tight">Become a Roomly Runner</h1>
-          <p className="text-sm text-white/90">Earn ₦500 on every delivery, on your own schedule, mostly within the hostels.</p>
+          <p className="text-sm text-white/90">Earn ₦600 on every delivery, on your own schedule, mostly within the hostels.</p>
           <button type="button" onClick={goToForm} className="px-4 py-2.5 rounded-2xl bg-white text-[#0b8044] text-sm font-extrabold cursor-pointer">
             Apply now
           </button>
@@ -195,7 +195,7 @@ export const BecomeRunner: React.FC<{ onBack: () => void }> = ({ onBack }) => {
         <Section icon={<Wallet className="w-4 h-4" />} title="What you earn">
           <div className="grid grid-cols-2 gap-2">
             <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-3">
-              <p className="text-2xl font-black text-[#0e9f55]">₦500</p>
+              <p className="text-2xl font-black text-[#0e9f55]">₦600</p>
               <p className="text-xs">every normal delivery</p>
             </div>
             <div className="rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 p-3">
@@ -205,7 +205,7 @@ export const BecomeRunner: React.FC<{ onBack: () => void }> = ({ onBack }) => {
           </div>
           <p>Several orders in one batch means several payments for one trip.</p>
           <p>
-            A runner doing 10 orders a day earns <strong>₦5,000</strong>, which is <strong>₦35,000 a week</strong>. Roomly gives more orders to runners who are
+            A runner doing 10 orders a day earns <strong>₦6,000</strong>, which is <strong>₦42,000 a week</strong>. Roomly gives more orders to runners who are
             active and deliver well and on time.
           </p>
         </Section>
@@ -292,22 +292,22 @@ export const BecomeRunner: React.FC<{ onBack: () => void }> = ({ onBack }) => {
 
         <Section icon={<Users className="w-4 h-4" />} title="Working with other runners">
           <p>
-            If a batch is too heavy for you, you can call in another runner. Record them as your helper in the app and split the ₦500 delivery pay 50/50, or
+            If a batch is too heavy for you, you can call in another runner. Record them as your helper in the app and split the ₦600 delivery pay 50/50, or
             sort it out between you. Either way, Roomly's margin doesn't change.
           </p>
         </Section>
 
         <Section icon={<Wallet className="w-4 h-4" />} title="Daily settlement">
-          <p>Every product on Roomly has a small margin added to its price. That margin is how Roomly earns.</p>
+          <p>Canteen items sell at the canteen price with no Roomly margin right now, so the delivery fee is your pay and you send Roomly nothing on a canteen order.</p>
           <p>
-            <strong>Example:</strong> a student orders items listed at ₦4,000. With the ₦500 delivery fee, they pay you ₦4,500.
+            <strong>Example:</strong> a student orders items listed at ₦4,000. With the ₦600 delivery fee, they pay you ₦4,600.
           </p>
           <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 text-xs">
             {[
-              ['Student pays you', '₦4,500'],
-              ['You spend on items', '₦3,500'],
-              ['You keep (delivery fee)', '₦500'],
-              ['You send to Roomly (margin)', '₦500'],
+              ['Student pays you', '₦4,600'],
+              ['You spend on items', '₦4,000'],
+              ['You keep (delivery fee)', '₦600'],
+              ['You send to Roomly (margin)', '₦0'],
             ].map(([a, b], i) => (
               <div key={a} className={`flex justify-between px-3 py-2 ${i % 2 ? 'bg-slate-50 dark:bg-slate-800/60' : ''} ${i === 2 ? 'font-bold text-[#0e9f55]' : ''}`}>
                 <span>{a}</span>

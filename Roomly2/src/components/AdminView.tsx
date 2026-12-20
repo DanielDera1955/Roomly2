@@ -974,7 +974,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
                   <div>
                     <label className="text-[10px] font-bold text-slate-400 block mb-0.5">Store</label>
                     <p className="px-2.5 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200">
-                      {STORE_LABEL[adminStore]} ({adminStore === 'inside' ? '16%' : '18% / 12%'})
+                      {STORE_LABEL[adminStore]} ({adminStore === 'inside' ? '0%' : adminStore === 'food' ? '30%' : '25% / 15%'})
                     </p>
                   </div>
                   {newProdCost > 0 && (
@@ -1354,9 +1354,9 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
                           }}
                           className="w-full px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
                         >
-                          <option value="school">Inside school (16%)</option>
-                          <option value="outside">Outside: trusted store (18% / 12%)</option>
-                      <option value="food">Outside: food operator (18% / 12%)</option>
+                          <option value="school">Inside school (0%)</option>
+                          <option value="outside">Outside: trusted store (25% / 15%)</option>
+                      <option value="food">Outside: food operator (30%)</option>
                         </select>
                       </div>
                       {editingProduct.costPrice ? (

@@ -2493,7 +2493,8 @@ export async function createOrder(orderPayload) {
   let deliveryDiscount = 0;
   const freeState = await freeDeliveryCheck(pk, known);
   const freeMarker = freeState.marker;
-  if (freeState.eligible && !isExpress && deliveryFee > 0) {
+  // Canteen orders never get it: Roomly makes no margin on canteen items, so the delivery fee is the only income
+  if (freeState.eligible && !isExpress && hasOutside && deliveryFee > 0) {
     deliveryDiscount = Math.min(FREE_DELIVERY_VALUE, deliveryFee);
   } else if (orderPayload.freeDelivery) {
     throw new Error('Your free first delivery is no longer available. Please check your order total and place it again.');
@@ -3288,6 +3289,8 @@ function costOf(item, products, inside = false, opId = '') {
   const per = item.quantity > 0 ? price / item.quantity : price;
   const rate = inside
     ? PRICING.schoolMargin
+    : item.isFood
+    ? PRICING.foodMargin
     : per / (1 + PRICING.outsideMargin) >= PRICING.outsideBigFrom
     ? PRICING.outsideBigMargin
     : PRICING.outsideMargin;
@@ -5677,6 +5680,46 @@ export async function repriceSchoolItems() {
   }
   catalogAt = 0;
   logActivity('price', `repriced ${n} canteen item${n === 1 ? '' : 's'}`);
+  return n;
+}
+/**
+ * Admin: recalculate every outside item's (store and food) selling price from its cost with the current margins in PRICING
+ * (food 30%, store 25% or 15% for a single item from ₦10,000). Extras and swallow choices already price themselves
+ * from their cost every time the catalog is read, so only each product's saved price needs updating. Returns how many changed.
+ */
+export async function repriceOutsideItems() {
+  const cat = await readCatalog(true);
+  const changed = [];
+  cat.products = cat.products.map((p) => {
+    if (!isOutsideSource(p.source) || !(Number(p.costPrice) > 0)) return p;
+    const price = sellingPrice(Number(p.costPrice), p.source);
+    if (price === p.price) return p;
+    changed.push(p.id);
+    return { ...p, price };
+  });
+  let n = changed.length;
+  if (n) await writeCatalog(cat);
+  // A price an operator changed later is stored separately and wins over the catalog: reprice those too
+  try {
+    const ovSnap = await getDoc(doc(db, 'catalog', 'overrides'));
+    const prices = (ovSnap.exists() && ovSnap.data().prices) || {};
+    const outside = new Map(cat.products.filter((p) => isOutsideSource(p.source)).map((p) => [p.id, p]));
+    const fix = {};
+    Object.entries(prices).forEach(([id, o]) => {
+      const p = outside.get(id);
+      if (!p || !o || !(Number(o.cost) > 0)) return;
+      const price = sellingPrice(Number(o.cost), p.source);
+      if (price !== o.price) fix[id] = { price };
+    });
+    if (Object.keys(fix).length) {
+      await setDoc(doc(db, 'catalog', 'overrides'), { prices: fix }, { merge: true });
+      n += Object.keys(fix).length;
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  catalogAt = 0;
+  logActivity('price', `repriced ${n} outside item${n === 1 ? '' : 's'}`);
   return n;
 }
 /** Admin: add a supplier's new item to the store (inside school or outside store, by the link's side) */

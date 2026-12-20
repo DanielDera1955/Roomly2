@@ -10,6 +10,7 @@ import {
   subscribeLinkNewItems,
   applySupplierCosts,
   repriceSchoolItems,
+  repriceOutsideItems,
   addSupplierItem,
   getProductsFresh,
 } from '../api.js';
@@ -36,6 +37,8 @@ export const AdminPriceLists: React.FC<{ categories: any[] }> = ({ categories })
   const [copied, setCopied] = useState('');
   const [repricing, setRepricing] = useState(false);
   const [repriceMsg, setRepriceMsg] = useState('');
+  const [repricingOut, setRepricingOut] = useState(false);
+  const [repriceOutMsg, setRepriceOutMsg] = useState('');
   const insideCats = useMemo(() => categoriesForStore(categories || [], 'inside').map((c: any) => c.name).filter((n: string) => n.toLowerCase() !== 'food'), [categories]);
   const outsideCats = useMemo(() => categoriesForStore(categories || [], 'store').map((c: any) => c.name).filter((n: string) => n.toLowerCase() !== 'food'), [categories]);
   const sideCats = side === 'outside' ? outsideCats : insideCats;
@@ -107,6 +110,36 @@ export const AdminPriceLists: React.FC<{ categories: any[] }> = ({ categories })
               {repricing ? 'Repricing...' : 'Reprice canteen items'}
             </button>
             {repriceMsg && <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{repriceMsg}</p>}
+          </div>
+
+          {/* Outside margins: run after the margins in config change */}
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 space-y-2">
+            <p className="text-xs font-bold text-slate-900 dark:text-white">Reprice outside items</p>
+            <p className="text-[11px] text-slate-500">
+              Outside food sells at cost plus 30%. Outside store items sell at cost plus 25%, or 15% for a single item costing ₦10,000 or more. Each item keeps the price it was
+              saved at, so tap this once after the margins change. Extras and swallow choices update on their own. Canteen items are not touched.
+            </p>
+            <button
+              type="button"
+              disabled={repricingOut}
+              onClick={async () => {
+                if (!window.confirm('Reprice every outside food and store item from its cost?')) return;
+                setRepricingOut(true);
+                setRepriceOutMsg('');
+                try {
+                  const n = await repriceOutsideItems();
+                  setRepriceOutMsg(n ? `${n} item${n === 1 ? '' : 's'} repriced.` : 'Every outside item is already at the right price.');
+                  reload();
+                } catch (e: any) {
+                  setRepriceOutMsg(e?.message || 'Could not reprice. Try again.');
+                }
+                setRepricingOut(false);
+              }}
+              className={`${btn} bg-[#0e9f55] text-white`}
+            >
+              {repricingOut ? 'Repricing...' : 'Reprice outside items'}
+            </button>
+            {repriceOutMsg && <p className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">{repriceOutMsg}</p>}
           </div>
 
           {/* New link */}

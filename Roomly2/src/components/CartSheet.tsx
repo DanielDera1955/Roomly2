@@ -335,7 +335,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
       live = false;
     };
   }, [phone]);
-  const deliveryDiscount = FREE_FIRST_DELIVERY_ON && freeFirst?.eligible && !isExpress && deliveryFee > 0 ? Math.min(FREE_DELIVERY_VALUE, deliveryFee) : 0;
+  const deliveryDiscount = FREE_FIRST_DELIVERY_ON && freeFirst?.eligible && !isExpress && hasOutside && deliveryFee > 0 ? Math.min(FREE_DELIVERY_VALUE, deliveryFee) : 0;
   const payTotal = grandTotal - creditApplied - deliveryDiscount;
 
   const hasCustomRequest = Boolean(customRequest && customRequest.trim().length > 0);
@@ -1375,14 +1375,14 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                 Your first-order discount covers ₦{deliveryDiscount.toLocaleString()} of the ₦{deliveryFee.toLocaleString()} late delivery fee. You pay ₦{(deliveryFee - deliveryDiscount).toLocaleString()} for delivery.
               </p>
             )}
-            {deliveryDiscount === 0 && !isExpress && FREE_FIRST_DELIVERY_ON && freeFirst && !freeFirst.eligible && freeFirst.hasHistory && (
+            {deliveryDiscount === 0 && !isExpress && hasOutside && FREE_FIRST_DELIVERY_ON && freeFirst && !freeFirst.eligible && freeFirst.hasHistory && (
               <div className="flex justify-between text-slate-400 dark:text-slate-600 line-through">
                 <span>First order free delivery</span>
                 <span className="font-mono tabular-nums">-₦{FREE_DELIVERY_VALUE.toLocaleString()}</span>
               </div>
             )}
-            {!isExpress && FREE_FIRST_DELIVERY_ON && !isValidNigerianPhone(phone) && (
-              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">New to Roomly? Your first order has ₦500 off delivery. It is applied when you enter your number. Late orders pay the rest of the late fee.</p>
+            {!isExpress && hasOutside && FREE_FIRST_DELIVERY_ON && !isValidNigerianPhone(phone) && (
+              <p className="-mt-1 text-[11px] font-bold text-[#0b8044] dark:text-emerald-400">New to Roomly? Your first outside food or store order has ₦500 off delivery. It is applied when you enter your number. Canteen orders always pay delivery.</p>
             )}
             {/* Delivery is per order, not per item: show what it comes to when roommates share one cart */}
             {!isExpress && deliveryFee > 0 && (
