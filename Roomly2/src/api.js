@@ -4603,6 +4603,12 @@ const emptyStore = () => ({
   refundTotal: 0,
   refundReasons: {},
   creditUsed: 0,
+  // v3 (daily profit view): item cost, delivery paid out, refunds on delivered orders
+  itemCost: 0,
+  costEstimated: 0,
+  deliveryOut: 0,
+  transportMissing: 0,
+  refundsDone: 0,
 });
 
 /** Your earnings on one completed order, and per product line (estimated where no cost price is set) */
@@ -4610,6 +4616,8 @@ function orderMoney(o, products) {
   const store = STORE_OF_ORDER(o);
   const lines = [];
   let margin = 0;
+  let costSum = 0;
+  let estLines = 0;
   for (const i of o.items || []) {
     const inside = store === 'inside';
     if (!inside && i.source !== (store === 'food' ? 'food' : 'outside')) continue;
@@ -4617,13 +4625,15 @@ function orderMoney(o, products) {
     const c = costOf(i, products, inside, inside ? '' : o.operatorId || '');
     const m = Math.max(0, (i.totalPrice || 0) - c.cost);
     margin += m;
+    costSum += c.cost;
+    if (c.estimated) estLines++;
     lines.push({ i, m: inside && isOldPayOrder(o) ? m * (1 - RUNNER_SHARE) : m });
   }
   // Inside: Roomly earns the item margin (+ ₦600 on express). Orders before the change: 70% of margin + fee.
   const exp = Boolean(o.express && o.express.status === 'accepted');
   const insideEarn = isOldPayOrder(o) ? (margin + (o.deliveryFee || 0)) * (1 - RUNNER_SHARE) : margin + (exp ? EXPRESS_ROOMLY_SHARE : 0);
   const earnings = store === 'inside' ? insideEarn : margin + (o.cart === store ? OP_OWE_PER_CART : OP_OWE_PER_CART / 2);
-  return { store, earnings, margin, lines };
+  return { store, earnings, margin, lines, cost: costSum, estLines };
 }
 
 /** Pure: turn a list of orders into per-day summaries. Exported so the maths can be tested. */
@@ -4633,8 +4643,8 @@ export function summarizeOrders(orders, products) {
     if (!o || !o.createdAt) continue;
     const d = new Date(o.createdAt);
     const day = ymdOf(d);
-    const s = (days[day] = days[day] || { date: day, v: 2, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } });
-    const { store, earnings, margin, lines } = orderMoney(o, products);
+    const s = (days[day] = days[day] || { date: day, v: 3, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } });
+    const { store, earnings, margin, lines, cost, estLines } = orderMoney(o, products);
     const t = s.stores[store];
     // Refunds and why (counted even when the order was cancelled by the refund)
     const refundList = Array.isArray(o.refunds) ? o.refunds : [];
@@ -4678,6 +4688,18 @@ export function summarizeOrders(orders, products) {
     t.deliveryPaid += delivPaid;
     t.deliveryWaived += o.deliveryDiscount || 0;
     t.creditUsed += o.creditApplied || 0;
+    // Daily profit view (v3): cost of the items, what was paid out for delivery, refunds on this delivered order
+    const refundedOnThis = refundList.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+    t.itemCost += cost;
+    t.costEstimated += estLines;
+    t.refundsDone += refundedOnThis;
+    if (store === 'inside') {
+      t.deliveryOut += delivPaid; // the inside runner keeps the delivery fee
+    } else if (o.transport && typeof o.transport === 'object') {
+      t.deliveryOut += o.transport.batch ? 0 : Math.max(0, Number(o.transport.amount) || 0);
+    } else {
+      t.transportMissing++;
+    }
     // Real profit: only orders where the transport was entered (or marked as following a batch)
     if (o.transport && typeof o.transport === 'object') {
       const tr = o.transport.batch ? 0 : Math.max(0, Number(o.transport.amount) || 0);
@@ -4719,12 +4741,17 @@ export function summarizeOrders(orders, products) {
   return days;
 }
 
+const STATS_SINCE = '2026-10-25'; // Roomly's first day; the Dashboard never looks earlier than this
+
 /**
  * Admin: summaries for every day from `from` to `to` (yyyy-mm-dd). Saved days are read; the rest are
  * counted from orders, and days older than 2 days are saved for next time.
  */
 /** @returns {Promise<any[]>} */
 export async function getDaySummaries(from, to) {
+  // Nothing happened before Roomly opened, so those days are never read or saved (keeps a whole-year view cheap)
+  if (from < STATS_SINCE) from = STATS_SINCE;
+  if (to < from) return [];
   const saved = {};
   try {
     const snap = await getDocs(query(collection(db, 'statsDaily'), where(documentId(), '>=', from), where(documentId(), '<=', to)));
@@ -4740,7 +4767,8 @@ export async function getDaySummaries(from, to) {
   const need = [];
   for (let d = new Date(from + 'T00:00:00'); ymdOf(d) <= to; d.setDate(d.getDate() + 1)) {
     const k = ymdOf(d);
-    if (!saved[k] || k >= liveDay) need.push(k);
+    // Days saved before the daily profit update (v below 3) are counted once more so they gain item cost and delivery paid out
+    if (!saved[k] || k >= liveDay || Number(saved[k].v || 0) < 3) need.push(k);
   }
   if (need.length) {
     const start = new Date(need[0] + 'T00:00:00');
@@ -4753,7 +4781,9 @@ export async function getDaySummaries(from, to) {
     const products = (await readCatalog()).products || [];
     const counted = summarizeOrders(orders, products);
     for (const k of need) {
-      const sum = counted[k] || { date: k, v: 2, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } };
+      // If the orders of an old saved day are no longer there, the saved summary stays exactly as it was
+      if (!counted[k] && saved[k] && Number(saved[k].v || 0) < 3 && k < liveDay) continue;
+      const sum = counted[k] || { date: k, v: 3, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } };
       saved[k] = sum;
       if (k < liveDay) setDoc(doc(db, 'statsDaily', k), slim(sum)).catch((e) => console.error(e));
     }
@@ -5741,4 +5771,48 @@ export async function addSupplierItem(token, item, category, source = 'school') 
     source: src,
   });
   await updateDoc(doc(db, 'priceLinks', token, 'newItems', item.id), { added: true });
+}
+
+/* ---------------------------- expenses (daily profit view) ---------------------------- */
+
+/**
+ * Admin: record an expense that is not already inside an order (outside transport not entered on an order, a price
+ * difference, a refund of food already bought, prizes, data and promotion, other). The day can be today or any earlier day,
+ * never a future one. An entry for an earlier day is tagged as added later so the books stay honest.
+ */
+export async function addExpense({ date, amount, category, note }) {
+  const amt = Math.round(Number(amount) || 0);
+  if (!(amt > 0) || amt > 10000000) throw new Error('Enter an amount above zero.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || ''))) throw new Error('Pick a date.');
+  const today = ymdOf(new Date());
+  if (date > today) throw new Error('An expense cannot be dated in the future.');
+  const cat = String(category || '').trim().slice(0, 40);
+  if (!cat) throw new Error('Pick what the expense is for.');
+  const text = String(note || '').trim().slice(0, 200);
+  if (cat === 'Other' && !text) throw new Error('Add a short note for Other.');
+  const ref = await addDoc(
+    collection(db, 'expenses'),
+    slim({ date, amount: amt, category: cat, note: text, createdAtMs: Date.now(), addedLate: date < today, voided: false })
+  );
+  return ref.id;
+}
+
+/** Admin: void an expense (it stops counting but stays on record with the reason; nothing is deleted) */
+export async function voidExpense(id, reason) {
+  const why = String(reason || '').trim().slice(0, 200);
+  if (!why) throw new Error('Say why you are voiding it.');
+  await updateDoc(doc(db, 'expenses', String(id)), { voided: true, voidReason: why, voidedAtMs: Date.now() });
+}
+
+/** Admin: every expense dated from `from` to `to` (yyyy-mm-dd), voided ones included and marked */
+export async function getExpensesRange(from, to) {
+  try {
+    const snap = await getDocs(query(collection(db, 'expenses'), where('date', '>=', from), where('date', '<=', to), limit(3000)));
+    return snap.docs
+      .map((d) => ({ ...d.data(), id: d.id }))
+      .sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
 }

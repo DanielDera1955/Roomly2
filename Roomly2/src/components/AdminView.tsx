@@ -51,6 +51,7 @@ import { AdminGuide } from './AdminGuide';
 import { AdminPriceLists } from './AdminPriceLists';
 import { AdminDispatch, AdminTeam, AdminMoney, useOpenSettlements, needsAction } from './AdminDispatch';
 import { AdminInsights, clearInsightsCache } from './AdminInsights';
+import { AdminProfit } from './AdminProfit';
 import { AdminRequests, useWaitingRequestCount } from './AdminRequests';
 import { AdminFeedbackPanel } from './FeedbackPanels';
 import { ActivityLog } from './ActivityLog';
@@ -817,6 +818,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
         {currentTab === 'dashboard' && (
           <>
             <PaymentModePanel />
+            <AdminProfit />
             <AdminInsights />
             <div className="mt-4">
               <AdminChannels />

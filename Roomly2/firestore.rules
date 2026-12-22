@@ -235,6 +235,12 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ---------- admin expenses (daily profit view): never deleted, only voided ----------
+    match /expenses/{id} {
+      allow read, create, update: if isAdmin();
+      allow delete: if false;
+    }
+
     // ---------- customers (no accounts) ----------
     // Document id = hash(phone + PIN). You can only fetch a profile if you know both.
     // Listing every customer is staff only.
