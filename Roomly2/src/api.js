@@ -4641,6 +4641,7 @@ export function summarizeOrders(orders, products) {
   const days = {};
   for (const o of orders) {
     if (!o || !o.createdAt) continue;
+    if (o.isTest) continue; // marked as a test order: never counted
     const d = new Date(o.createdAt);
     const day = ymdOf(d);
     const s = (days[day] = days[day] || { date: day, v: 3, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } });
@@ -4778,11 +4779,12 @@ export async function getDaySummaries(from, to) {
       query(collection(db, 'orders'), where('createdAt', '>=', start.toISOString()), where('createdAt', '<', end.toISOString()), limit(5000))
     );
     const orders = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
+    const seenDays = new Set(orders.map((o) => (o.createdAt ? ymdOf(new Date(o.createdAt)) : '')));
     const products = (await readCatalog()).products || [];
     const counted = summarizeOrders(orders, products);
     for (const k of need) {
       // If the orders of an old saved day are no longer there, the saved summary stays exactly as it was
-      if (!counted[k] && saved[k] && Number(saved[k].v || 0) < 3 && k < liveDay) continue;
+      if (!counted[k] && !seenDays.has(k) && saved[k] && Number(saved[k].v || 0) < 3 && k < liveDay) continue;
       const sum = counted[k] || { date: k, v: 3, stores: { inside: emptyStore(), store: emptyStore(), food: emptyStore() } };
       saved[k] = sum;
       if (k < liveDay) setDoc(doc(db, 'statsDaily', k), slim(sum)).catch((e) => console.error(e));
@@ -5814,5 +5816,47 @@ export async function getExpensesRange(from, to) {
   } catch (e) {
     console.error(e);
     return [];
+  }
+}
+
+/** Admin: the orders placed on one day (yyyy-mm-dd), light, so a day can be checked for test orders */
+export async function getOrdersOfDay(day) {
+  try {
+    const start = new Date(day + 'T00:00:00');
+    const end = new Date(start);
+    end.setDate(end.getDate() + 1);
+    const snap = await getDocs(
+      query(collection(db, 'orders'), where('createdAt', '>=', start.toISOString()), where('createdAt', '<', end.toISOString()), limit(300))
+    );
+    return snap.docs
+      .map((d) => {
+        const o = d.data();
+        return {
+          id: d.id,
+          name: o.name || '',
+          phone: o.phone || '',
+          total: o.totalAmount || 0,
+          status: o.status || '',
+          paid: o.paymentStatus !== 'unpaid',
+          cart: o.cart || '',
+          createdAt: o.createdAt || '',
+          isTest: Boolean(o.isTest),
+        };
+      })
+      .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  } catch (e) {
+    console.error(e);
+    return [];
+  }
+}
+
+/** Admin: mark an order as a test order (or take the mark off). Test orders drop out of every dashboard number. */
+export async function markOrderTest(orderId, day, isTest) {
+  await updateDoc(doc(db, 'orders', String(orderId)), { isTest: Boolean(isTest) });
+  // The saved summary of that day is now out of date: mark it so the next read counts the day again
+  try {
+    await updateDoc(doc(db, 'statsDaily', day), { v: 0 });
+  } catch (e) {
+    /* no saved summary for this day yet: it will be counted fresh */
   }
 }

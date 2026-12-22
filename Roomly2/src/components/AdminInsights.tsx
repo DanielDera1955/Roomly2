@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
-import { getDaySummaries, getRequestsRange, getSettlementsRange, getProductsFresh, isOverdue, getCustomerNames, getCreditsRange } from '../api.js';
+import { TrendingUp, TrendingDown, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getDaySummaries, getRequestsRange, getSettlementsRange, getProductsFresh, isOverdue, getCustomerNames, getCreditsRange, getExpensesRange } from '../api.js';
 import { storeOfSource, STORE_LABEL, StoreKey, SETTLE_BY_HOUR } from '../config';
+import { ProfitDays, TRANSPORT_TRACKED_FROM } from './AdminProfit';
 
-type Range = 1 | 7 | 30;
+type Range = 1 | 7 | 30 | 'month' | 'year';
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 type Sel = 'all' | StoreKey;
 const STORES: StoreKey[] = ['inside', 'store', 'food'];
 const naira = (n: number) => `₦${Math.round(n || 0).toLocaleString()}`;
@@ -14,7 +16,7 @@ const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /** Add up the chosen stores across days */
 function aggregate(days: any[], sel: Sel) {
-  const t: any = { placed: 0, unpaid: 0, completed: 0, sales: 0, earnings: 0, late: 0, firstTime: 0, products: {}, categories: {}, hours: {}, hostels: {}, batches: {}, customers: {}, oos: {}, team: {}, weekdays: {}, byStore: {}, v2: { days: 0, from: '', newCust: 0, repeatPhones: {}, completed: 0, tracked: 0, trackedBatch: 0, deliveryPaid: 0, deliveryWaived: 0, transport: 0, trackedMargin: 0, trackedDelivery: 0, trackedRefunds: 0, trackedCredits: 0, realProfit: 0, refundCount: 0, refundTotal: 0, refundReasons: {}, creditUsed: 0 } };
+  const t: any = { itemCost: 0, deliveryOut: 0, refundsDone: 0, costEst: 0, transportMissing: 0, old: {}, placed: 0, unpaid: 0, completed: 0, sales: 0, earnings: 0, late: 0, firstTime: 0, products: {}, categories: {}, hours: {}, hostels: {}, batches: {}, customers: {}, oos: {}, team: {}, weekdays: {}, byStore: {}, v2: { days: 0, from: '', newCust: 0, repeatPhones: {}, completed: 0, tracked: 0, trackedBatch: 0, deliveryPaid: 0, deliveryWaived: 0, transport: 0, trackedMargin: 0, trackedDelivery: 0, trackedRefunds: 0, trackedCredits: 0, realProfit: 0, refundCount: 0, refundTotal: 0, refundReasons: {}, creditUsed: 0 } };
   const addMap = (into: any, from: any) => Object.entries(from || {}).forEach(([k, v]: any) => (into[k] = (into[k] || 0) + v));
   for (const d of days) {
     const wd = new Date(d.date + 'T00:00:00').getDay();
@@ -29,6 +31,13 @@ function aggregate(days: any[], sel: Sel) {
       const s = d.stores?.[k];
       if (!s) continue;
       ['placed', 'unpaid', 'completed', 'sales', 'earnings', 'late', 'firstTime'].forEach((f) => (t[f] += s[f] || 0));
+      // Profit parts (days saved before the cost breakdown existed carry none of these)
+      t.itemCost += s.itemCost || 0;
+      t.deliveryOut += s.deliveryOut || 0;
+      t.refundsDone += s.refundsDone || 0;
+      t.costEst += s.costEstimated || 0;
+      if (d.date >= TRANSPORT_TRACKED_FROM) t.transportMissing += s.transportMissing || 0;
+      if (Number(d.v || 0) < 3 && (s.completed || 0) > 0) t.old[d.date] = 1;
       if (isV2) {
         ['newCust', 'tracked', 'trackedBatch', 'deliveryPaid', 'deliveryWaived', 'transport', 'trackedMargin', 'trackedDelivery', 'trackedRefunds', 'trackedCredits', 'realProfit', 'refundCount', 'refundTotal', 'creditUsed'].forEach((f) => (t.v2[f] += s[f] || 0));
         t.v2.completed += s.v2completed || 0;
@@ -117,7 +126,7 @@ const Bars: React.FC<{ rows: [string, number, string][]; color?: string; empty?:
 const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`;
 
 // The Dashboard's numbers cost many reads, so each range is kept for 5 minutes (the header Refresh button clears it)
-const insightsCache = new Map<number, { at: number; data: [any[], any[], any[], any[], any] }>();
+const insightsCache = new Map<string, { at: number; data: [any[], any[], any[], any[], any, any[]] }>();
 export function clearInsightsCache() {
   insightsCache.clear();
 }
@@ -125,6 +134,9 @@ export function clearInsightsCache() {
 /** Admin Dashboard: where you make money, what sells, who buys, when, what is missing, and how the team performs */
 export const AdminInsights: React.FC = () => {
   const [range, setRange] = useState<Range>(7);
+  const [anchor, setAnchor] = useState<string>(ymd(new Date()));
+  const [expenses, setExpenses] = useState<any[]>([]);
+  const [reload, setReload] = useState(0);
   const [sel, setSel] = useState<Sel>('all');
   const [days, setDays] = useState<any[]>([]);
   const [requests, setRequests] = useState<any[]>([]);
@@ -134,18 +146,40 @@ export const AdminInsights: React.FC = () => {
   const [loading, setLoading] = useState(true);
 
   const today = new Date();
-  const start = new Date(today);
-  start.setDate(today.getDate() - (range - 1));
-  const prevStart = new Date(start);
-  prevStart.setDate(start.getDate() - range);
+  const anchorDate = new Date(anchor + 'T00:00:00');
+  const ay = anchorDate.getFullYear();
+  const am = anchorDate.getMonth();
+  let start: Date;
+  let end: Date;
+  let prevStart: Date;
+  if (range === 'month') {
+    start = new Date(ay, am, 1);
+    end = new Date(ay, am + 1, 0);
+    prevStart = new Date(ay, am - 1, 1);
+  } else if (range === 'year') {
+    start = new Date(ay, 0, 1);
+    end = new Date(ay, 11, 31);
+    prevStart = new Date(ay - 1, 0, 1);
+  } else {
+    start = new Date(today);
+    start.setDate(today.getDate() - (range - 1));
+    end = today;
+    prevStart = new Date(start);
+    prevStart.setDate(start.getDate() - range);
+  }
+  if (end > today) end = today;
   const from = ymd(start);
-  const to = ymd(today);
+  const to = ymd(end);
+  const shiftAnchor = (n: number) => setAnchor(ymd(range === 'year' ? new Date(ay + n, 0, 1) : new Date(ay, am + n, 1)));
+  const canNext = range === 'year' ? ay + 1 <= today.getFullYear() : new Date(ay, am + 1, 1) <= today;
 
   useEffect(() => {
     let alive = true;
-    const hit = insightsCache.get(range);
+    const cacheKey = `${range}|${from}`;
+    const hit = insightsCache.get(cacheKey);
     if (hit && Date.now() - hit.at < 5 * 60000) {
-      const [d, r, s, p, cr] = hit.data;
+      const [d, r, s, p, cr, ex] = hit.data;
+      setExpenses(ex);
       setDays(d);
       setRequests(r);
       setSettlements(s);
@@ -158,10 +192,11 @@ export const AdminInsights: React.FC = () => {
     }
     setLoading(true);
     const fromMs = new Date(from + 'T00:00:00').getTime();
-    Promise.all([getDaySummaries(ymd(prevStart), to), getRequestsRange(from, to), getSettlementsRange(from, to), getProductsFresh(), getCreditsRange(fromMs, Date.now())]).then(
-      ([d, r, s, p, cr]) => {
+    Promise.all([getDaySummaries(ymd(prevStart), to), getRequestsRange(from, to), getSettlementsRange(from, to), getProductsFresh(), getCreditsRange(fromMs, new Date(to + 'T23:59:59').getTime()), getExpensesRange(ymd(prevStart), to)]).then(
+      ([d, r, s, p, cr, ex]) => {
         if (!alive) return;
-        insightsCache.set(range, { at: Date.now(), data: [d, r, s, p, cr] });
+        insightsCache.set(cacheKey, { at: Date.now(), data: [d, r, s, p, cr, ex] });
+        setExpenses(ex);
         setDays(d);
         setRequests(r);
         setSettlements(s);
@@ -173,7 +208,7 @@ export const AdminInsights: React.FC = () => {
     return () => {
       alive = false;
     };
-  }, [range]);
+  }, [range, anchor, reload]);
 
   const now = useMemo(() => aggregate(days.filter((d) => d.date >= from), sel), [days, sel, from]);
   const before = useMemo(() => aggregate(days.filter((d) => d.date < from), sel), [days, sel, from]);
@@ -232,22 +267,44 @@ export const AdminInsights: React.FC = () => {
   });
   const creditsIssuedTotal = creditsIssued.reduce((t: number, c: any) => t + c.value, 0);
   const fromLabel = v2.from ? new Date(v2.from + 'T00:00:00').toLocaleDateString([], { day: 'numeric', month: 'short' }) : '';
-  const rangeLabel = range === 1 ? 'today' : `the last ${range} days`;
+  const rangeLabel = range === 1 ? 'today' : range === 'month' ? `${MONTH_NAMES[am]} ${ay}` : range === 'year' ? String(ay) : `the last ${range} days`;
+  // Profit = sales - item cost - delivery paid out - refunds on delivered orders - expenses (expenses are not split by store)
+  const inPeriod = (e: any) => !e.voided && e.date >= from && e.date <= to;
+  const exNow = sel === 'all' ? expenses.filter(inPeriod).reduce((t: number, e: any) => t + (Number(e.amount) || 0), 0) : 0;
+  const exBefore = sel === 'all' ? expenses.filter((e: any) => !e.voided && e.date < from).reduce((t: number, e: any) => t + (Number(e.amount) || 0), 0) : 0;
+  const costNow = now.itemCost + now.deliveryOut + now.refundsDone + exNow;
+  const profitNow = now.sales - costNow;
+  const profitBefore = before.sales - (before.itemCost + before.deliveryOut + before.refundsDone + exBefore);
+  const oldCount = Object.keys(now.old).length;
 
   return (
     <div className="space-y-4">
       <div className="flex gap-1.5 overflow-x-auto">
-        {([1, 7, 30] as Range[]).map((r) => (
+        {([1, 7, 30, 'month', 'year'] as Range[]).map((r) => (
           <button
             key={r}
             type="button"
-            onClick={() => setRange(r)}
+            onClick={() => {
+              setRange(r);
+              setAnchor(ymd(new Date()));
+            }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 cursor-pointer ${range === r ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900' : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300'}`}
           >
-            {r === 1 ? 'Today' : `${r} days`}
+            {r === 1 ? 'Today' : r === 'month' ? 'Month' : r === 'year' ? 'Year' : `${r} days`}
           </button>
         ))}
       </div>
+      {(range === 'month' || range === 'year') && (
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => shiftAnchor(-1)} className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 cursor-pointer" aria-label="Previous">
+            <ChevronLeft className="w-4 h-4" />
+          </button>
+          <span className="text-sm font-extrabold">{range === 'month' ? `${MONTH_NAMES[am]} ${ay}` : ay}</span>
+          <button type="button" onClick={() => shiftAnchor(1)} disabled={!canNext} className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 cursor-pointer disabled:opacity-30" aria-label="Next">
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800">
         {(['all', ...STORES] as Sel[]).map((k) => (
           <button
@@ -267,61 +324,86 @@ export const AdminInsights: React.FC = () => {
         </div>
       ) : (
         <>
-          {/* 1. Money */}
+          {/* 1. Money: sales, costs, profit, orders */}
           <div className={card}>
             <p className={title}>Money ({rangeLabel})</p>
             <div className="grid grid-cols-2 gap-2">
-              <Stat label="Your earnings" value={naira(now.earnings)} now={now.earnings} before={before.earnings} sub="margin + delivery" />
               <Stat label="Sales" value={naira(now.sales)} now={now.sales} before={before.sales} sub="students paid" />
-              <Stat label="Completed orders" value={String(now.completed)} now={now.completed} before={before.completed} />
-              <Stat label="Average order" value={naira(aov)} now={aov} before={aovBefore} />
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                <span className="block text-[10px] font-bold uppercase text-slate-500">Costs</span>
+                <span className="block text-base font-extrabold text-slate-900 dark:text-white">{naira(costNow)}</span>
+                <span className="block text-[10px] text-slate-400 leading-snug">
+                  Items {naira(now.itemCost)}
+                  <br />
+                  Delivery {naira(now.deliveryOut)}
+                  {now.refundsDone > 0 && (
+                    <>
+                      <br />
+                      Refunds {naira(now.refundsDone)}
+                    </>
+                  )}
+                  {sel === 'all' && (
+                    <>
+                      <br />
+                      Expenses {naira(exNow)}
+                    </>
+                  )}
+                </span>
+              </div>
+              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
+                <span className="block text-[10px] font-bold uppercase text-slate-500">Profit</span>
+                <span className={`block text-base font-extrabold ${profitNow < 0 ? 'text-rose-600' : 'text-[#0e9f55]'}`}>{naira(profitNow)}</span>
+                <span className="flex items-center gap-1">
+                  <Trend now={profitNow} before={profitBefore} />
+                  {sel !== 'all' && <span className="text-[10px] text-slate-400">before expenses</span>}
+                </span>
+              </div>
+              <Stat label="Orders" value={String(now.completed)} now={now.completed} before={before.completed} sub={`average ${naira(aov)}`} />
             </div>
+            {now.transportMissing > 0 && (
+              <p className="text-[10px] text-amber-600">
+                {now.transportMissing} outside {now.transportMissing === 1 ? 'order has' : 'orders have'} no transport entered, so profit is higher than the real one. Enter it on the order in Orders.
+              </p>
+            )}
+            {now.costEst > 0 && <p className="text-[10px] text-slate-400">Item cost is estimated on {now.costEst} {now.costEst === 1 ? 'item' : 'items'} with no saved cost price.</p>}
+            {oldCount > 0 && <p className="text-[10px] text-slate-400">{oldCount} {oldCount === 1 ? 'day was' : 'days were'} saved before the cost breakdown existed, so its profit is not reliable.</p>}
+
+            <ProfitDays
+              days={days.filter((d) => d.date >= from)}
+              expenses={expenses.filter((e: any) => e.date >= from && e.date <= to)}
+              sel={sel}
+              from={from}
+              to={to}
+              byMonth={range === 'year'}
+              onChanged={() => {
+                insightsCache.clear();
+                setReload((n) => n + 1);
+              }}
+              onOpenMonth={(d) => {
+                setRange('month');
+                setAnchor(d);
+              }}
+            />
+
             {sel === 'all' && (
               <>
-                <p className="text-[11px] font-bold text-slate-500 pt-1">Where your earnings come from</p>
-                <Bars
-                  rows={STORES.map((k) => [STORE_LABEL[k], now.byStore[k]?.earnings || 0, `${naira(now.byStore[k]?.earnings || 0)} · ${now.byStore[k]?.completed || 0} orders`])}
-                />
+                <p className="text-[11px] font-bold text-slate-500 pt-1">Where your sales come from</p>
+                <Bars rows={STORES.map((k) => [STORE_LABEL[k], now.byStore[k]?.sales || 0, `${naira(now.byStore[k]?.sales || 0)} · ${now.byStore[k]?.completed || 0} orders`])} />
               </>
             )}
-            <p className="text-[10px] text-slate-400">Trend arrows compare with the {range === 1 ? 'day' : `${range} days`} before. Earnings are estimated where a product has no cost price.</p>
+            <p className="text-[10px] text-slate-400">
+              Trend arrows compare with the period before. An order counts on the day it was placed. Profit = sales, minus item cost, minus delivery paid out, minus refunds on delivered orders, minus expenses.
+            </p>
           </div>
 
 
           {/* 1b. Real profit, delivery, refunds and credits (tracked from the update) */}
           <div className={card}>
-            <p className={title}>Real profit{fromLabel ? ` (tracked from ${fromLabel})` : ''}</p>
+            <p className={title}>Customers, refunds and credits</p>
             {v2.days === 0 ? (
-              <p className="text-[11px] text-slate-500">Nothing tracked in this period yet. Enter the transport on each outside order in Orders and the real profit shows here from the next order on.</p>
+              <p className="text-[11px] text-slate-500">Nothing tracked in this period yet.</p>
             ) : (
               <>
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
-                    <span className="block text-[10px] font-bold uppercase text-slate-500">Real profit</span>
-                    <span className={`block text-base font-extrabold ${v2.realProfit < 0 ? 'text-rose-600' : 'text-slate-900 dark:text-white'}`}>{naira(v2.realProfit)}</span>
-                    <span className="block text-[10px] text-slate-400">tracked orders only</span>
-                  </div>
-                  <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">
-                    <span className="block text-[10px] font-bold uppercase text-slate-500">Tracked orders</span>
-                    <span className="block text-base font-extrabold text-slate-900 dark:text-white">
-                      {v2.tracked} of {v2.completed}
-                    </span>
-                    <span className="block text-[10px] text-slate-400">{v2.tracked ? `${naira(v2.realProfit / v2.tracked)} per order` : 'enter transport to track'}</span>
-                  </div>
-                </div>
-                {v2.tracked > 0 && (
-                  <div className="text-[11px] space-y-1">
-                    <div className="flex justify-between"><span className="text-slate-500">Item margin</span><span className="font-bold">{naira(v2.trackedMargin)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500">Delivery students paid</span><span className="font-bold">+ {naira(v2.trackedDelivery)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500">Transport paid ({v2.trackedBatch} followed a batch)</span><span className="font-bold">- {naira(v2.transport)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500">Refunds on these orders</span><span className="font-bold">- {naira(v2.trackedRefunds)}</span></div>
-                    <div className="flex justify-between"><span className="text-slate-500">Credits used on these orders</span><span className="font-bold">- {naira(v2.trackedCredits)}</span></div>
-                  </div>
-                )}
-                <p className="text-[10px] text-slate-400">
-                  Delivery fees students did not pay (free first delivery) count as ₦0 here. They were ₦{Math.round(v2.deliveryWaived).toLocaleString()} in this period. Real profit counts only orders where the transport was entered, so enter it on every outside order.
-                </p>
-
                 <p className="text-[11px] font-bold text-slate-500 pt-1">New and repeat customers</p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/60 p-2.5">

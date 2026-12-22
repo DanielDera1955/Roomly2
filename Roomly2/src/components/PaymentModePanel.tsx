@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { CreditCard } from 'lucide-react';
+import { CreditCard, ChevronDown } from 'lucide-react';
 import { getPaymentSettings, savePaymentSettings, normalizePhone, isValidNigerianPhone } from '../api.js';
 
 /** Admin: how students pay. "Current way" = the runner's / operator's own account; "Paystack" = Roomly, confirmed automatically. */
@@ -7,6 +7,7 @@ export const PaymentModePanel: React.FC = () => {
   const [s, setS] = useState<any>(getPaymentSettings());
   const [phones, setPhones] = useState<string>((getPaymentSettings().testPhones || []).join(', '));
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const acct0: any = getPaymentSettings().roomlyAccount || {};
   const [acct, setAcct] = useState({ bankName: acct0.bankName || '', accountNumber: acct0.accountNumber || '', accountName: acct0.accountName || '' });
@@ -72,10 +73,18 @@ export const PaymentModePanel: React.FC = () => {
 
   return (
     <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200/80 dark:border-slate-800 p-4 space-y-3">
-      <div className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
-        <CreditCard className="w-4 h-4 text-[#0e9f55]" />
-        <span>Payment mode</span>
-      </div>
+      <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between gap-2 cursor-pointer text-left">
+        <span className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900 dark:text-white">
+          <CreditCard className="w-4 h-4 text-[#0e9f55]" />
+          Payment mode
+        </span>
+        <span className="flex items-center gap-1 text-[11px] font-bold text-slate-500">
+          {s.mode === 'paystack' ? 'Paystack' : s.mode === 'manual' ? 'Manual' : 'Current way'}
+          <ChevronDown className={`w-4 h-4 transition-transform ${open ? 'rotate-180' : ''}`} />
+        </span>
+      </button>
+      {open && (
+        <>
       <div className="flex gap-2">
         <button type="button" disabled={busy} className={btn(s.mode !== 'paystack' && s.mode !== 'manual')} onClick={() => setMode('direct')}>
           Current way
@@ -152,6 +161,8 @@ export const PaymentModePanel: React.FC = () => {
         </button>
         {acctNote && <p className="text-[11px] text-[#0e9f55] font-semibold">{acctNote}</p>}
       </div>
+        </>
+      )}
     </div>
   );
 };
