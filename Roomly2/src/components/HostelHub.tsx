@@ -90,7 +90,7 @@ const GUIDES: Record<Section, string[]> = {
   services: [
     'Offer a skill to students in your hostel: barbing, hair braiding, laundry, typing, phone charging when there is no light, or fetching water during scarcity.',
     'To hire someone, tap Contact and agree the price and time on a call or WhatsApp.',
-    'To offer a service, tap Post and add a real photo, your price range and your hostel. It stays up; tap "Still available" every 30 days.',
+    'To offer a service, tap Post and add a real photo, your price range and your hostel. It stays up.',
     'Phone charging: switch "Charging now" on in My listings whenever you can charge, so students see you first.',
     'Payment is between you. Roomly takes nothing during launch. See something fake? Tap the flag.',
   ],
@@ -787,7 +787,7 @@ const PostForm: React.FC<{
         </div>
       )}
       {longLived && (
-        <p className="text-[11px] text-slate-500">This stays up. Every 30 days you tap "Still available" in My listings to keep it showing.</p>
+        <p className="text-[11px] text-slate-500">This stays up until you remove it.</p>
       )}
 
       <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} rows={2} className={input} placeholder="Short note (condition, styles you do, when you're free...)" />

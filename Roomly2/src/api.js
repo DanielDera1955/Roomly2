@@ -9,6 +9,7 @@
  * - Orders: customers create and track them; staff see the full list in real time.
  */
 
+import { getStudy, studyDone } from './levels';
 import { getRef, getHeardFrom, getHeardName } from './tracking.js';
 import { creditWorksOn } from './boardCore.js';
 import { attachInvite, markReferralPaid, unmarkReferralPaid } from './referralCore.js';
@@ -2111,7 +2112,8 @@ export async function getAllCustomers(force = false) {
         tag = 'Items in cart';
       }
       const lastAt = mine.map((o) => o.createdAt || o.timestamp || '').sort().pop() || '';
-      return { ...c, ordersCount: mine.length, deliveredOrdersCount: delivered.length, doneCount, group, tag, lastOrderAt: lastAt, isReturning: mine.length > 0, heardFrom: heardOrder ? heardOrder.heardFrom : '', heardName: heardOrder ? heardOrder.heardName || '' : '' };
+      const studied = mine.filter((o) => o.study).sort((a, b) => Number(b.study.levelAtMs) - Number(a.study.levelAtMs))[0];
+      return { ...c, study: studied ? studied.study : null, ordersCount: mine.length, deliveredOrdersCount: delivered.length, doneCount, group, tag, lastOrderAt: lastAt, isReturning: mine.length > 0, heardFrom: heardOrder ? heardOrder.heardFrom : '', heardName: heardOrder ? heardOrder.heardName || '' : '' };
     });
   } catch (e) {
     console.error(e);
@@ -2580,6 +2582,7 @@ export async function createOrder(orderPayload) {
     ref: getRef(),
     heardFrom: getHeardFrom(),
     heardName: getHeardName(),
+    study: studyDone(getStudy()) ? getStudy() : null,
     deliveryBatch: batchId,
     deliveryTime: isExpress
       ? 'Express: within 20 minutes of your payment'

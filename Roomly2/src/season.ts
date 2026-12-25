@@ -7,6 +7,7 @@ import {
   collection,
   doc,
   getDoc,
+  getDocs,
   setDoc,
   addDoc,
   updateDoc,
@@ -504,6 +505,10 @@ export async function adminCreateSeason(name: string, startMs: number, endMs: nu
   const clean = String(name || '').trim().slice(0, 40);
   if (!clean) throw new Error('Give the season a name.');
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) throw new Error('The end date must be after the start date.');
+  if (/^1st/.test(clean)) {
+    const all = (await getDocs(collection(db, 'seasons'))).docs.map((d) => d.data() as any).sort((a, b) => b.startMs - a.startMs);
+    if (all[0] && /^2nd/.test(all[0].name) && !window.confirm('This starts a new school session and moves students up one level. Continue?')) throw new Error('Cancelled.');
+  }
   const ref = await addDoc(collection(db, 'seasons'), { name: clean, session: String(session || '').trim().slice(0, 20), autoJoin: Boolean(autoJoin), startMs, endMs, createdAtMs: Date.now() });
   return ref.id;
 }

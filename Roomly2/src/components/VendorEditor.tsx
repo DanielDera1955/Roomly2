@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, Camera, Loader2, Plus, X, Check } from 'lucide-react';
 import { uploadProductImage } from '../api.js';
-import { vendorEditApi, shopTitle, shopLink, daysSince, shopFreshAtMs, SHOP_CONFIRM_DAYS, hostelChoices, MAX_ITEMS, SHOP_TYPES } from '../shops.js';
+import { vendorEditApi, shopTitle, shopLink, daysSince, shopFreshAtMs, hostelChoices, MAX_ITEMS, SHOP_TYPES } from '../shops.js';
 import { PostEditor } from './PostEditor';
 
 const input =
@@ -273,7 +273,6 @@ export const VendorEditor: React.FC<{ token: string; onClose: () => void; onForg
 
         <div className={`${card} px-4 py-3`}>
           <p className="text-sm font-black text-slate-900 dark:text-white">Your page is live</p>
-          <p className="mt-0.5 text-[11px] text-slate-500">Opening this page keeps you listed. If you don't open or save it for {SHOP_CONFIRM_DAYS} days, students stop seeing your page until you open it again.</p>
         </div>
 
         <div className={`${card} p-4 space-y-4`}>

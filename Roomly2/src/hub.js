@@ -93,8 +93,6 @@ export { AUTO_CONFIRM_HOURS, DISPUTE_HOURS } from './boardCore.js';
 export const CONTACT_VALID_DAYS = 3;
 
 const DAY = 86400000;
-/** School break: the 30-day "Still available" clock only starts when students are back */
-const BREAK_ENDS_MS = Date.parse('2027-01-09T00:00:00+01:00');
 
 /* ------------------------------------------------------------------ */
 /* Anonymous identity (a separate app instance)                        */
@@ -174,13 +172,12 @@ export function timeAgo(ms) {
 export function isLive(l, nowMs = Date.now(), waterOn = true) {
   if (!l || l.status !== 'active' || l.hidden) return false;
   if (l.type === 'water' && !waterOn) return false;
-  if (LONG_LIVED.includes(l.type)) return nowMs - Math.max(Number(l.confirmedAtMs || l.createdAtMs || 0), BREAK_ENDS_MS) < CONFIRM_DAYS * DAY;
+  if (LONG_LIVED.includes(l.type)) return true; // services stay up, with no 30-day limit
   return nowMs < Number(l.expiresAtMs || 0);
 }
 /** Long-lived listing that needs a "Still available?" tap soon (last 5 days) or already went quiet */
 export function needsConfirm(l, nowMs = Date.now()) {
-  if (!LONG_LIVED.includes(l.type) || l.status !== 'active') return false;
-  return nowMs - Number(l.confirmedAtMs || l.createdAtMs || 0) > (CONFIRM_DAYS - 5) * DAY;
+  return false;
 }
 
 /** Why a listing can't be posted because Roomly already delivers it ('' when fine) */

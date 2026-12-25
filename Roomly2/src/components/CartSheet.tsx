@@ -1,4 +1,5 @@
 import { HEARD_OPTIONS, HEARD_ASK_NAME, getHeardFrom, setHeardFrom, getHeardName, setHeardName } from '../tracking.js';
+import { getStudy, saveStudy, studyDone } from '../levels';
 import React, { useState, useEffect, useRef } from 'react';
 import { NoPhoto } from './NoPhoto';
 import { HolidayCard } from '../holiday';
@@ -171,6 +172,8 @@ export const CartSheet: React.FC<CartSheetProps> = ({
   const [operatorId, setOperatorId] = useState('');
 
   // Is repeat customer?
+  const [study, setStudy] = useState(() => getStudy());
+  const [askStudy] = useState(() => !studyDone(getStudy()));
   const [heard, setHeard] = useState<string>(() => getHeardFrom());
   const [heardName, setHeardNameState] = useState<string>(() => getHeardName());
   const isRepeatCustomer = Boolean(customer && (customer.isReturning || (customer.ordersCount && customer.ordersCount > 0)));
@@ -350,6 +353,7 @@ export const CartSheet: React.FC<CartSheetProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (study.joinLevel && study.finalLevel && study.joinLevel > study.finalLevel) return window.alert('Your level cannot be higher than your final level.');
     setErrorMessage('');
     if (onBreak) {
       setErrorMessage(holiday?.text || 'Roomly is on break.');
@@ -805,6 +809,38 @@ export const CartSheet: React.FC<CartSheetProps> = ({
                         : 'This number has ordered before. Enter your PIN and we will fill in your details.'
                       : "One time only. This helps us remember you for next orders and keeps your account secure. Don't use your bank or ATM PIN."}
                   </p>
+                </div>
+              )}
+
+              {/* Asked once per phone: level, final level and gender */}
+              {isPhoneValid && askStudy && (
+                <div>
+                  <p className="text-[11px] font-semibold text-slate-700 dark:text-slate-300 mb-1">About you (asked once, so Roomly can serve you better)</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        ['joinLevel', 'Level', [100, 200, 300, 400, 500, 600]],
+                        ['finalLevel', 'Final level', [400, 500, 600]],
+                        ['gender', 'Gender', ['Male', 'Female']],
+                      ] as const
+                    ).map(([key, label, options]) => (
+                      <select
+                        key={key}
+                        required
+                        aria-label={label}
+                        value={study[key] || ''}
+                        onChange={(e) => setStudy(saveStudy({ [key]: key === 'gender' ? e.target.value : Number(e.target.value) }))}
+                        className="w-full px-2 py-2 text-xs bg-slate-50 dark:bg-slate-800 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white"
+                      >
+                        <option value="">{label}</option>
+                        {options.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </select>
+                    ))}
+                  </div>
                 </div>
               )}
 

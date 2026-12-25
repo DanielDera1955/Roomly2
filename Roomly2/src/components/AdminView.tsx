@@ -1,3 +1,6 @@
+import { levelText, sessionStarts } from '../levels';
+import { collection as fsCollection, getDocs as fsGetDocs } from 'firebase/firestore';
+import { db as fsDb } from '../firebase';
 import { AdminActionBoard } from './AdminActionBoard';
 import { AdminChannels } from './AdminChannels';
 import { AdminWeeklyPanel } from './WeeklyAvailability';
@@ -433,6 +436,12 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
 
   // Helper to handle local file upload to base64 Data URL
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [newSessions, setNewSessions] = useState<number[]>([]);
+  React.useEffect(() => {
+    fsGetDocs(fsCollection(fsDb, 'seasons'))
+      .then((r) => setNewSessions(sessionStarts(r.docs.map((d) => d.data()))))
+      .catch(() => {});
+  }, []);
   const [adminOpen, setAdminOpen] = useState<Record<string, boolean>>({});
   const seenIds = React.useRef<Set<string> | null>(null);
   const handleImageFileChange = async (e: React.ChangeEvent<HTMLInputElement>, isEdit: boolean) => {
@@ -1889,6 +1898,7 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
                     <p className="text-[11px] text-slate-500">Room: {locationText(c)}</p>
                     <p className="text-[11px] text-slate-500">Last opened: {seenOf(c) ? ago(seenOf(c)) : 'Not seen yet'}</p>
                     {heardText(c) && <p className="text-[11px] text-slate-500">Heard from: {heardText(c)}</p>}
+                    {c.study && <p className="text-[11px] text-slate-500">{levelText(c.study, newSessions)}</p>}
                     {c.contactedAt && (
                       <p className="text-[11px] mt-0.5">
                         <span className="font-bold px-1.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400">
