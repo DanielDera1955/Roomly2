@@ -4,8 +4,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-mono: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-sans: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'Poppins', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --color-primary: #0e9f55;
   --color-primary-hover: #0b8044;
 }
@@ -68,3 +68,17 @@ body {
 .text-\[9px\] { font-size: 11px !important; }
 .text-\[10px\] { font-size: 11.5px !important; }
 .text-\[11px\] { font-size: 12.5px !important; }
+
+/* Depth: a soft top glow behind the storefront, and lifted cards instead of flat outlined boxes */
+.app-shell {
+  background-image: radial-gradient(420px 360px at 50% 0, rgb(14 159 85 / 0.10), transparent 70%);
+}
+.dark .app-shell {
+  background-color: #0a1122;
+  background-image: radial-gradient(480px 520px at 50% 120px, rgb(52 92 190 / 0.22), transparent 70%);
+}
+.dark .app-shell .dark\:bg-slate-900:is(.rounded-2xl, .rounded-3xl) {
+  background-image: linear-gradient(150deg, #1b2850, #111a33);
+  border-color: rgb(148 170 230 / 0.12);
+  box-shadow: 0 14px 28px -16px rgb(0 0 0 / 0.8);
+}

@@ -64,7 +64,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
     >
       <div>
         {/* Product Visual Area */}
-        <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-gradient-to-b from-emerald-50 via-slate-50 to-slate-100 dark:from-slate-50 dark:via-slate-50 dark:to-slate-200 ring-1 ring-inset ring-slate-200/80 dark:ring-slate-600">
+        <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-gradient-to-b from-emerald-50 via-slate-50 to-slate-100 dark:from-slate-50 dark:via-slate-50 dark:to-slate-200 ring-1 ring-inset ring-slate-200/80 dark:ring-slate-600">
           {hasRealImage ? (
             <img
               src={product.imageUrl}
@@ -96,11 +96,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Product Title & Info */}
         <div className="mt-2.5">
-          <h3 className="font-bold text-sm text-slate-900 dark:text-white line-clamp-1">
+          <h3 className="font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">
             {product.name}
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
-            {product.unit || product.description || ''}
+            {product.unit === '1 item' ? '' : product.unit || product.description || ''}
           </p>
         </div>
       </div>
@@ -132,7 +132,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           <button
             type="button"
             onClick={handleAddClick}
-            className="px-2.5 py-1.5 bg-[#0e9f55]/10 hover:bg-[#0e9f55] text-[#0e9f55] hover:text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
+            className="px-3 py-1.5 bg-[#0e9f55] hover:bg-[#0b8044] text-white rounded-xl shadow-md shadow-emerald-900/30 text-xs font-bold transition-all flex items-center gap-1 cursor-pointer"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Add</span>

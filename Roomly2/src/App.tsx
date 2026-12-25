@@ -51,7 +51,7 @@ import { BecomeRunner } from './components/BecomeRunner';
 import { GuestHero } from './components/GuestHero';
 import { FeedbackBox } from './components/FeedbackBox';
 import { ProfileSettings } from './components/ProfileSettings';
-import { HomeQuickCards, QuickTarget, BehindEveryOrder } from './components/HomeQuickCards';
+import { HomeQuickCards, QuickTarget } from './components/HomeQuickCards';
 import { subscribeHubSettings, outsideStoreOpensAt } from './hub.js';
 import { getLinkTarget, linkOpensGames, setHubSection } from './links.js';
 import { ProductCard } from './components/ProductCard';
@@ -1443,7 +1443,7 @@ export default function App() {
   // RENDER PORTAL 3: CUSTOMER STOREFRONT
   return (
     <div className="min-h-screen bg-[#e8efeb] dark:bg-slate-950 flex justify-center selection:bg-[#0e9f55]/20">
-      <div className={`w-full max-w-[480px] bg-[#f4f8f6] dark:bg-slate-900 min-h-screen flex flex-col relative shadow-2xl border-x border-slate-200/60 dark:border-slate-800/60 ${totalItemsCount > 0 || customRequest || pairSource ? 'pb-36' : 'pb-6'}`}>
+      <div className={`app-shell w-full max-w-[480px] bg-[#f4f8f6] dark:bg-slate-900 min-h-screen flex flex-col relative shadow-2xl border-x border-slate-200/60 dark:border-slate-800/60 ${totalItemsCount > 0 || customRequest || pairSource ? 'pb-36' : 'pb-6'}`}>
         <AdminSwitcher current="customer" onSelect={handleSelectPortal} />
         {DEMO && (
           <div className="sticky top-0 z-[60] flex justify-center pointer-events-none">
@@ -1552,15 +1552,12 @@ export default function App() {
             <ReorderRow summary={reorderSummary} total={lastDelivered.subtotal || lastDelivered.totalAmount} note={reorderNote} onReorder={handleReorderLast} />
           )}
 
-          {/* Trust strip: always directly under the hero, for new and returning students */}
-          <BehindEveryOrder />
-
           {/* Choice screen: the first thing under the hero. A card opens that section below. */}
           {!sectionOpen && (
           <div id="home-choices" className="scroll-mt-16">
           {holiday.active && (
             <div className="mb-3">
-              <HolidayCard text={holiday.text} />
+              <HolidayCard text={holiday.text} compact />
             </div>
           )}
           <HomeQuickCards
@@ -1571,7 +1568,6 @@ export default function App() {
             onOpenGuide={() => setGuideOpen(true)}
             storeOpensAtMs={storeLocked ? storeOpensMs : 0}
             products={products}
-            showBehind={false}
             between={showHowItWorks ? <HowRoomlyWorks /> : null}
             afterGames={!signedInCustomer ? <InstallBanner variant="home" /> : null}
             onOpen={(t: QuickTarget, hubSection?: string) => {

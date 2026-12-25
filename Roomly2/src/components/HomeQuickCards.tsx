@@ -188,7 +188,7 @@ export const HomeQuickCards: React.FC<{
     <div className="space-y-3">
       <div className="px-1 pt-3 pb-1">
         <span className="block h-1 w-10 rounded-full bg-gradient-to-r from-[#0e9f55] to-teal-400" aria-hidden="true" />
-        <h2 className="mt-3 text-[21px] font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
+        <h2 className="mt-3 text-[25px] font-bold leading-tight tracking-tight text-slate-900 dark:text-white">
           <span className="block whitespace-nowrap">Need something in Caritas?</span>
           <span className="block bg-gradient-to-r from-[#0e9f55] via-emerald-400 to-teal-300 bg-clip-text text-transparent">Check Roomly.</span>
         </h2>
@@ -196,58 +196,40 @@ export const HomeQuickCards: React.FC<{
       </div>
 
       <p className="px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 dark:text-slate-500">Delivered to you</p>
-      <div className="space-y-2.5">
+      <div className="grid grid-cols-2 gap-2.5">
         {rows.map((id) => {
-          const { pill, tone } = onBreak ? { pill: 'On break', tone: 'next' as const } : shortStatus(id, now, storeOpensAtMs);
+          const { pill, tone } = onBreak ? { pill: '', tone: 'next' as const } : shortStatus(id, now, storeOpensAtMs);
           const photo = broken[id] ? productPhotoFor(id, products) : CARD_PHOTO[id];
           const Icon = FALLBACK_ICON[id];
+          const big = id === 'food';
           return (
             <button
               key={id}
               type="button"
               onClick={() => onOpen(id)}
-              className="w-full flex items-center gap-3 p-2.5 pr-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left cursor-pointer active:scale-[0.99] transition-transform"
+              className={`relative overflow-hidden rounded-3xl text-left cursor-pointer bg-slate-800 shadow-lg shadow-black/30 active:scale-[0.98] transition-transform ${big ? 'col-span-2 h-44' : 'h-40'}`}
             >
               {photo && !broken[id + '_backup'] ? (
                 <img
                   src={photo}
                   alt=""
-                  loading="lazy"
                   referrerPolicy="no-referrer"
                   onError={() => setBroken((b) => (b[id] ? { ...b, [id + '_backup']: true } : { ...b, [id]: true }))}
-                  className="w-14 h-14 shrink-0 rounded-xl object-cover bg-slate-100 dark:bg-slate-800"
+                  className="absolute inset-0 w-full h-full object-cover"
                 />
               ) : (
-                <span className="w-14 h-14 shrink-0 rounded-xl flex items-center justify-center bg-emerald-50 dark:bg-emerald-950/40">
-                  <Icon className="w-6 h-6 text-[#0e9f55]" />
-                </span>
+                <Icon className="absolute top-5 right-5 w-10 h-10 text-emerald-300/60" />
               )}
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-extrabold leading-tight text-slate-900 dark:text-white">{ROW_COPY[id].title}</span>
-                {pill && (
-                  <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <span
-                    className={`inline-flex items-center gap-1.5 text-[12px] font-bold whitespace-nowrap ${
-                      tone === 'open'
-                        ? 'text-[#0b6b39] dark:text-emerald-300'
-                        : tone === 'late'
-                        ? 'text-amber-700 dark:text-amber-300'
-                        : 'text-slate-600 dark:text-slate-300'
-                    }`}
-                  >
-                    <span className="relative flex w-1.5 h-1.5 shrink-0" aria-hidden="true">
-                      {tone !== 'next' && (
-                        <span className={`absolute inline-flex w-full h-full rounded-full opacity-75 animate-ping ${tone === 'open' ? 'bg-emerald-400' : 'bg-amber-400'}`} />
-                      )}
-                      <span className={`relative inline-flex w-1.5 h-1.5 rounded-full ${tone === 'open' ? 'bg-[#0e9f55]' : tone === 'late' ? 'bg-amber-500' : 'bg-slate-400'}`} />
-                    </span>
-                    {pill}
-                  </span>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">· {ROW_COPY[id].where}</span>
-                  </span>
-                )}
+              <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
+              <span className="absolute inset-x-0 bottom-0 p-3.5">
+                <span className={`block font-bold leading-tight text-white ${big ? 'text-xl' : 'text-[14px]'}`}>{ROW_COPY[id].title}</span>
+                <span className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-white/85">
+                  {pill && (
+                    <span className={`w-2 h-2 shrink-0 rounded-full ${tone === 'open' ? 'bg-emerald-400 animate-pulse' : tone === 'late' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'}`} />
+                  )}
+                  {pill && big ? `${pill}, ${ROW_COPY[id].where}` : pill || `Delivered ${ROW_COPY[id].where}`}
+                </span>
               </span>
-              <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
             </button>
           );
         })}
