@@ -766,7 +766,7 @@ export const OrderTrackerModal: React.FC<OrderTrackerModalProps> = ({
                     </button>
                     {collectsAsRoomly(currentOrder.cart) && (
                       <p className="text-[11px] font-semibold text-center text-emerald-700 dark:text-emerald-300 leading-snug">
-                        Not {isOutside ? 'at the gate' : 'in your room'} before your countdown ends? You get a full refund.
+                        Not {isOutside ? 'at the gate' : 'in your room'} before your countdown ends? You get your delivery fee back.
                       </p>
                     )}
                   </div>

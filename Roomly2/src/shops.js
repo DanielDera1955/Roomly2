@@ -120,7 +120,7 @@ export const SHOP_CONFIRM_DAYS = 30;
 export const shopFreshAtMs = (shop) =>
   Math.max(Number(shop.confirmedAtMs) || 0, Number(shop.lastEditedAtMs) || 0, Number(shop.approvedAtMs) || 0, Number(shop.createdAtMs) || 0);
 export const daysSince = (ms) => Math.max(0, Math.floor((Date.now() - Number(ms || 0)) / DAY));
-export const isShopStale = (shop, nowMs = Date.now()) => nowMs - shopFreshAtMs(shop) > SHOP_CONFIRM_DAYS * DAY;
+export const isShopStale = (shop, nowMs = Date.now()) => nowMs - Math.max(shopFreshAtMs(shop), Date.parse('2027-01-09T00:00:00+01:00')) > SHOP_CONFIRM_DAYS * DAY;
 
 /** All live shops of one kind ('vendor' or 'service'), newest first */
 export function subscribeShops(kind, cb) {

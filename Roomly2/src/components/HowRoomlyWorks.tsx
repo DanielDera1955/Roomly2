@@ -6,26 +6,26 @@ import { ChevronDown } from 'lucide-react';
  * (App decides how long it shows). Two tabs of plain steps, no screenshots, so it stays light on data
  * and never goes out of date.
  */
-const GUARANTEE = 'Any issue with your order is refunded.';
+const GUARANTEE =
+  'Your order arrives at or before the promised time. If it is late, even by one minute, you get your delivery fee back. Wrong or missing items are refunded.';
 
 const TABS: { id: 'outside' | 'canteen'; label: string; steps: string[] }[] = [
   {
     id: 'outside',
     label: 'Outside Food and Stores',
     steps: [
-      'Order before the batch time stated.',
-      'Pay and tap "I\'ve paid". Your countdown starts, and your order is packed with your name or phone number on it.',
-      'Track it from your dashboard when it is on its way and when it arrives at the school gate, before the countdown hits zero.',
+      'Pick what you want and pay before the batch time shown on the card. Tap "I\'ve paid" and your countdown starts.',
+      'Your order is packed with your name or phone number on it.',
+      'Collect it at the school gate. It gets there by the promised time, before your countdown hits zero.',
     ],
   },
   {
     id: 'canteen',
     label: 'Canteen items',
     steps: [
-      'Order before the batch time stated.',
-      'Pay and tap "I\'ve paid".',
-      'Your order is packed by a student runner and brought to your room.',
-      'You can track when the runner is on their way to your hostel and when they have arrived at your room, so you know even if you are not there.',
+      'Pick what you want and pay before the batch time shown on the card. Tap "I\'ve paid" and your countdown starts.',
+      'A student runner packs your order.',
+      'It is brought to your room by the promised time. You can track when the runner is on the way and when they arrive.',
     ],
   },
 ];

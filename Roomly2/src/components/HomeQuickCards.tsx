@@ -207,9 +207,9 @@ export const HomeQuickCards: React.FC<{
               key={id}
               type="button"
               onClick={() => onOpen(id)}
-              className={`flex flex-col overflow-hidden rounded-3xl text-left cursor-pointer bg-[#070d1c] border border-slate-700/60 shadow-lg shadow-black/30 active:scale-[0.98] transition-transform ${big ? 'col-span-2' : ''}`}
+              className={`relative flex flex-col justify-end overflow-hidden rounded-3xl text-left cursor-pointer bg-[#070d1c] border border-slate-700/60 shadow-lg shadow-black/30 active:scale-[0.98] transition-transform ${big ? 'col-span-2 h-52' : 'h-44'}`}
             >
-              <span className={`relative block w-full bg-slate-800 ${big ? 'h-36' : 'h-24'}`}>
+              <span className="absolute inset-0 block bg-slate-800">
                 {photo && !broken[id + '_backup'] ? (
                   <img
                     src={photo}
@@ -222,7 +222,11 @@ export const HomeQuickCards: React.FC<{
                   <Icon className="absolute top-5 right-5 w-10 h-10 text-emerald-300/60" />
                 )}
               </span>
-              <span className="block w-full flex-1 bg-[#070d1c] px-3 py-2.5">
+              <span
+                className="absolute inset-0"
+                style={{ background: 'linear-gradient(to bottom, rgba(7,13,28,0) 25%, rgba(7,13,28,0.55) 50%, rgba(7,13,28,0.9) 70%, #070d1c 100%)' }}
+              />
+              <span className="relative block w-full px-3 pb-3">
                 <span className={`block w-full font-bold leading-snug text-white ${big ? 'text-lg' : 'text-[13px]'}`}>{ROW_COPY[id].title}</span>
                 <span className="mt-1 flex w-full items-center gap-1.5 text-[11px] font-medium text-slate-200">
                   {pill && (
