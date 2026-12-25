@@ -51,7 +51,7 @@ import { BecomeRunner } from './components/BecomeRunner';
 import { GuestHero } from './components/GuestHero';
 import { FeedbackBox } from './components/FeedbackBox';
 import { ProfileSettings } from './components/ProfileSettings';
-import { HomeQuickCards, QuickTarget } from './components/HomeQuickCards';
+import { HomeQuickCards, QuickTarget, BehindEveryOrder } from './components/HomeQuickCards';
 import { subscribeHubSettings, outsideStoreOpensAt } from './hub.js';
 import { getLinkTarget, linkOpensGames, setHubSection } from './links.js';
 import { ProductCard } from './components/ProductCard';
@@ -1552,12 +1552,15 @@ export default function App() {
             <ReorderRow summary={reorderSummary} total={lastDelivered.subtotal || lastDelivered.totalAmount} note={reorderNote} onReorder={handleReorderLast} />
           )}
 
+          {/* Trust strip: always directly under the hero, for new and returning students */}
+          <BehindEveryOrder />
+
           {/* Choice screen: the first thing under the hero. A card opens that section below. */}
           {!sectionOpen && (
           <div id="home-choices" className="scroll-mt-16">
           {holiday.active && (
             <div className="mb-3">
-              <HolidayCard text={holiday.text} compact />
+              <HolidayCard text={holiday.text} />
             </div>
           )}
           <HomeQuickCards
@@ -1568,6 +1571,7 @@ export default function App() {
             onOpenGuide={() => setGuideOpen(true)}
             storeOpensAtMs={storeLocked ? storeOpensMs : 0}
             products={products}
+            showBehind={false}
             between={showHowItWorks ? <HowRoomlyWorks /> : null}
             afterGames={!signedInCustomer ? <InstallBanner variant="home" /> : null}
             onOpen={(t: QuickTarget, hubSection?: string) => {

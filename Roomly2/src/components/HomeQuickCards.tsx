@@ -207,27 +207,29 @@ export const HomeQuickCards: React.FC<{
               key={id}
               type="button"
               onClick={() => onOpen(id)}
-              className={`relative overflow-hidden rounded-3xl text-left cursor-pointer bg-slate-800 shadow-lg shadow-black/30 active:scale-[0.98] transition-transform ${big ? 'col-span-2 h-44' : 'h-40'}`}
+              className={`flex flex-col overflow-hidden rounded-3xl text-left cursor-pointer bg-[#070d1c] border border-slate-700/60 shadow-lg shadow-black/30 active:scale-[0.98] transition-transform ${big ? 'col-span-2' : ''}`}
             >
-              {photo && !broken[id + '_backup'] ? (
-                <img
-                  src={photo}
-                  alt=""
-                  referrerPolicy="no-referrer"
-                  onError={() => setBroken((b) => (b[id] ? { ...b, [id + '_backup']: true } : { ...b, [id]: true }))}
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-              ) : (
-                <Icon className="absolute top-5 right-5 w-10 h-10 text-emerald-300/60" />
-              )}
-              <span className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent" />
-              <span className="absolute inset-x-0 bottom-0 p-3.5">
-                <span className={`block font-bold leading-tight text-white ${big ? 'text-xl' : 'text-[14px]'}`}>{ROW_COPY[id].title}</span>
-                <span className="mt-1 flex items-center gap-1.5 text-[11px] font-medium text-white/85">
+              <span className={`relative block w-full bg-slate-800 ${big ? 'h-36' : 'h-24'}`}>
+                {photo && !broken[id + '_backup'] ? (
+                  <img
+                    src={photo}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    onError={() => setBroken((b) => (b[id] ? { ...b, [id + '_backup']: true } : { ...b, [id]: true }))}
+                    className="absolute inset-0 w-full h-full object-cover"
+                  />
+                ) : (
+                  <Icon className="absolute top-5 right-5 w-10 h-10 text-emerald-300/60" />
+                )}
+              </span>
+              <span className="block w-full flex-1 bg-[#070d1c] px-3 py-2.5">
+                <span className={`block w-full font-bold leading-snug text-white ${big ? 'text-lg' : 'text-[13px]'}`}>{ROW_COPY[id].title}</span>
+                <span className="mt-1 flex w-full items-center gap-1.5 text-[11px] font-medium text-slate-200">
                   {pill && (
                     <span className={`w-2 h-2 shrink-0 rounded-full ${tone === 'open' ? 'bg-emerald-400 animate-pulse' : tone === 'late' ? 'bg-amber-400 animate-pulse' : 'bg-slate-300'}`} />
                   )}
-                  {pill && big ? `${pill}, ${ROW_COPY[id].where}` : pill || `Delivered ${ROW_COPY[id].where}`}
+                  <span className="flex-1">{pill && big ? `${pill}, ${ROW_COPY[id].where}` : pill || `Delivered ${ROW_COPY[id].where}`}</span>
+                  <ChevronRight className="w-4 h-4 shrink-0 text-emerald-400" />
                 </span>
               </span>
             </button>
