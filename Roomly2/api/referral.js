@@ -65,9 +65,9 @@ export default async function handler(req, res) {
       const ownerPk = await ownerOf(db, code);
       if (!ownerPk) return res.status(200).json(base);
       const t = await tally(db, code, ownerPk);
-      const due = Math.floor(t.paid / REFERRAL_TARGET);
+      const due = t.paid >= REFERRAL_TARGET ? t.paid - REFERRAL_TARGET + 1 : 0;
       let earned = 0;
-      for (let n = 1; n <= due; n += 1) {
+      for (let n = REFERRAL_TARGET; n < REFERRAL_TARGET + due; n += 1) {
         if ((await db.doc(`credits/${rewardIdFor(ownerPk, n)}`).get()).exists) earned += 1;
       }
       return res.status(200).json({ ...base, ...t, due, earned });
@@ -87,12 +87,14 @@ export default async function handler(req, res) {
 
     const season = await runningSeason(db, now);
     const t = await tally(db, code, ownerPk);
-    const due = Math.floor(t.paid / REFERRAL_TARGET);
+    const due = t.paid >= REFERRAL_TARGET ? t.paid - REFERRAL_TARGET + 1 : 0;
     if (due < 1) return res.status(200).json({ released: false, ...t });
 
-    // Every 7th friend earns a credit. Each has a fixed id, so one that already exists is skipped.
+    // Friend 5 releases all five together, every friend after that adds one more. Each has a fixed id, so one that already exists is skipped.
     const madeNow = [];
-    for (let n = 1; n <= due; n += 1) {
+    let madeValue = 0;
+    for (let n = REFERRAL_TARGET; n < REFERRAL_TARGET + due; n += 1) {
+      const value = n === REFERRAL_TARGET ? REFERRAL_REWARD * REFERRAL_TARGET : REFERRAL_REWARD;
       const creditId = rewardIdFor(ownerPk, n);
       try {
         await db.doc(`credits/${creditId}`).create({
@@ -103,9 +105,9 @@ export default async function handler(req, res) {
           weekKey: '',
           seasonId: season ? season.id : '',
           kind: 'referral',
-          reason: `Invited ${REFERRAL_TARGET} friends who ordered`,
+          reason: n === REFERRAL_TARGET ? `Invited ${REFERRAL_TARGET} friends who ordered` : 'Invited a friend who ordered',
           rank: 0,
-          value: REFERRAL_REWARD,
+          value,
           issuedAtMs: now,
           validFromMs: now,
           // Lasts to the end of the semester (14 days if no semester is running)
@@ -115,6 +117,7 @@ export default async function handler(req, res) {
           usedAtMs: 0,
         });
         madeNow.push(creditId);
+        madeValue += value;
         // A record the admin sees in the Referrals list
         await db.doc(`referralRewards/${creditId}`).set({ ownerPk, code, creditId, n, paid: t.paid, atMs: now, seasonId: season ? season.id : '' });
       } catch (e) {
@@ -130,7 +133,7 @@ export default async function handler(req, res) {
           docs.map((d) => ({
             ref: d.ref,
             token: d.data().token,
-            data: dataFor('Your referral credit is ready', `${REFERRAL_TARGET} more friends ordered with your link. ₦${(REFERRAL_REWARD * madeNow.length).toLocaleString()} is in your credits.`, 'roomly-credit'),
+            data: dataFor('Your referral credit is ready', `A friend ordered with your link. ₦${madeValue.toLocaleString()} is in your credits.`, 'roomly-credit'),
           }))
         );
       } catch (e) {

@@ -108,12 +108,12 @@ export const GuestHero: React.FC<{
           </span>
         </span>
         <br />
-        <span className="text-slate-500 dark:text-slate-300">without leaving school.</span>
+        <span className="text-slate-900 dark:text-white">without leaving school.</span>
       </h1>
 
       <p className="mt-3 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-        Food and items from Oye to the <span className="font-extrabold text-amber-600 dark:text-amber-400">school gate</span>, and canteen items to{' '}
-        <span className="font-extrabold text-violet-600 dark:text-violet-400">your room</span> at night. Built by a Caritas student.
+        Food and items from Oye to the <span className="font-extrabold text-slate-900 dark:text-white">school gate</span>, and canteen items to{' '}
+        <span className="font-extrabold text-slate-900 dark:text-white">your room</span> at night. Built by a Caritas student.
       </p>
 
       {/* The four section cards sit under this header (HomeQuickCards), the same for new and returning students */}
@@ -127,7 +127,7 @@ export const GuestHero: React.FC<{
           Start ordering
         </button>
         <span className="min-w-0 text-xs leading-snug text-slate-500 dark:text-slate-300">
-          <span className="block font-bold text-slate-700 dark:text-white">No signup needed</span>
+          <span className="block font-medium text-slate-500 dark:text-slate-400">No signup needed</span>
         </span>
       </div>
     </section>

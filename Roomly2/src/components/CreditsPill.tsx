@@ -35,9 +35,9 @@ const InviteCard: React.FC<{ phone: string }> = ({ phone }) => {
   const reward = stats?.reward || REFERRAL_REWARD;
   const paid = stats?.paid || 0;
   const signed = stats?.signed || 0;
-  // The count never resets: every 7 friends who order earns a credit
-  const done = Math.floor(paid / target);
-  const into = paid % target;
+  // ₦500 for each paying friend, spendable from the 5th
+  const unlocked = paid >= target;
+  const into = Math.min(paid, target);
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(link);
@@ -52,25 +52,22 @@ const InviteCard: React.FC<{ phone: string }> = ({ phone }) => {
     setCopied(true);
     window.setTimeout(() => setCopied(false), 1800);
   };
-  const status =
-    stats && stats.earned < done
-      ? 'You reached it. Your credit is on its way.'
-      : done > 0
-      ? `You have earned ${done} ${done === 1 ? 'credit' : 'credits'} of ${naira(reward)} so far. Keep going, the next one is ${target} more friends away.`
-      : `Your first ${naira(reward)} unlocks at ${target} friends.`;
+  const status = unlocked
+    ? `Unlocked. You have earned ${naira(paid * reward)} from invites, and each new friend adds ${naira(reward)}.`
+    : `${naira(paid * reward)} saved. You can spend it once ${target} friends have ordered (${naira(target * reward)}).`;
 
   return (
     <div className="rounded-2xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50/60 dark:bg-emerald-950/20 p-3.5 space-y-3">
       <div>
-        <p className="text-sm font-black text-slate-900 dark:text-white">Invite friends, get {naira(reward)} food credit for every {target}</p>
+        <p className="text-sm font-black text-slate-900 dark:text-white">Refer and earn {naira(reward)} for every friend who orders</p>
         <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5">
-          Friends sign up with your link. A friend counts once their first order is delivered. There is no limit, the count keeps going.
+          A friend counts when they are new, and their first order of at least ₦2,000 is delivered. Credit lasts until the semester ends.
         </p>
       </div>
       <div>
         <div className="flex items-baseline justify-between text-xs">
           <span className="font-black text-slate-900 dark:text-white">
-            {into} of {target} toward your next credit
+            {unlocked ? `${paid} friends ordered` : `${into} of ${target} to unlock`}
           </span>
           <span className="text-slate-500 dark:text-slate-400">
             {paid} ordered, {signed} signed up
@@ -114,6 +111,12 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
   const [list, setList] = useState<Credit[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [tick, setTick] = useState(Date.now());
+  // The "Refer and earn" link on the home page opens this panel
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener('roomly-open-credits', show);
+    return () => window.removeEventListener('roomly-open-credits', show);
+  }, []);
   useEffect(() => {
     if (!phone) return;
     let live = true;

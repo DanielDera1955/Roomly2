@@ -51,7 +51,7 @@ import { BecomeRunner } from './components/BecomeRunner';
 import { GuestHero } from './components/GuestHero';
 import { FeedbackBox } from './components/FeedbackBox';
 import { ProfileSettings } from './components/ProfileSettings';
-import { HomeQuickCards, QuickTarget, BehindEveryOrder } from './components/HomeQuickCards';
+import { HomeQuickCards, QuickTarget } from './components/HomeQuickCards';
 import { subscribeHubSettings, outsideStoreOpensAt } from './hub.js';
 import { getLinkTarget, linkOpensGames, setHubSection } from './links.js';
 import { ProductCard } from './components/ProductCard';
@@ -1553,7 +1553,6 @@ export default function App() {
           )}
 
           {/* Trust strip: only for visitors who have not signed up */}
-          {!signedInCustomer && <BehindEveryOrder />}
 
           {/* Choice screen: the first thing under the hero. A card opens that section below. */}
           {!sectionOpen && (
@@ -1847,7 +1846,16 @@ export default function App() {
           <div className="space-y-2">
           {/* Signed-in students: the install bar stays here on every visit until Roomly is installed */}
           {signedInCustomer && <InstallBanner variant="home" persistent />}
-          {/* Runner sign-up, next to feedback */}
+          {/* Earn from Roomly: referrals first, then the runner sign-up */}
+          <p className="pt-1 text-xs font-bold text-slate-500 dark:text-slate-400">Earn from Roomly</p>
+          <button
+            type="button"
+            onClick={() => (signedInCustomer ? window.dispatchEvent(new Event('roomly-open-credits')) : window.alert('Place your first order, then your referral link appears under Credits.'))}
+            className="cursor-pointer w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-left text-xs font-bold text-[#0b8044] dark:text-[#0e9f55]"
+          >
+            <span>Refer and earn ₦500 for every friend who orders</span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </button>
           <a
             href="#join"
             className="cursor-pointer w-full flex items-center justify-between gap-2 px-4 py-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 text-xs font-bold text-[#0b8044] dark:text-[#0e9f55]"

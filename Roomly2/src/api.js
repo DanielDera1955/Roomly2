@@ -2828,7 +2828,7 @@ async function updateOrderStatus__raw(orderId, newStatus, updatedBy = 'Admin', n
     if (updated && becameDelivered) {
       recordRunnerDelivery(updated).catch((e) => console.error('Runner summary not saved:', e));
     }
-    if (updated && becameDelivered && phone) {
+    if (updated && becameDelivered && phone && Number(updated.subtotal || updated.totalAmount || 0) >= 2000) {
       try {
         await updateDoc(doc(db, 'phones', await phoneKey(phone)), { deliveredCount: increment(1) });
       } catch (e) {

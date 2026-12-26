@@ -119,7 +119,7 @@ export const AdminReferrals: React.FC<{ customers?: any[] }> = ({ customers = []
       {open && (
         <div className="space-y-2">
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            A friend counts once their first order is delivered. Every {REFERRAL_TARGET} friends a credit is given automatically, with no limit, and the count never resets.
+            A friend counts once their first order is delivered. Each friend is worth ₦500. Credit is released at {REFERRAL_TARGET} friends, then one more for every friend after.
           </p>
           <button type="button" onClick={load} disabled={busy} className={`${btn} text-[#0e9f55]`}>
             {busy ? 'Loading...' : 'Refresh'}

@@ -275,7 +275,7 @@ export const HomeQuickCards: React.FC<{
             <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
           </button>
         )}
-        {guideTitles.length > 0 && onOpenGuide && (
+        {false && guideTitles.length > 0 && onOpenGuide && (
           <button
             type="button"
             onClick={onOpenGuide}

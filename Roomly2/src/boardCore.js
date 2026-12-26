@@ -363,9 +363,9 @@ export function creditWorksOn(c, cart) {
   return Boolean(cart) && cart !== 'inside';
 }
 /** Referral reward: this many invited friends must each have a delivered order */
-export const REFERRAL_TARGET = 7;
-/** Referral reward: the credit, in naira */
-export const REFERRAL_REWARD = 3500;
+export const REFERRAL_TARGET = 5;
+/** Referral reward per paying friend, in naira. Spendable once REFERRAL_TARGET friends have ordered. */
+export const REFERRAL_REWARD = 500;
 /**
  * When a winner's credit can first be spent. Right away when every match that gave them points is settled.
  * A match still inside its report window holds it until that window closes; a reported match (or a table where a

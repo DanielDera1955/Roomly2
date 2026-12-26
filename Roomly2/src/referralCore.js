@@ -5,7 +5,7 @@
  *  refJoins/{hash of friend}  { code, status, joinedMs, orderId, paidMs }
  *      status 'signed' = a new account made through the link. 'paid' = their first order was delivered.
  *
- * Counting is done on the server (api/referral.js), which also releases the credit when the 7th friend is counted.
+ * Counting is done on the server (api/referral.js), which also releases the credit from the 5th friend.
  * Only staff can move a record from 'signed' to 'paid', so a student cannot make their own count.
  */
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
