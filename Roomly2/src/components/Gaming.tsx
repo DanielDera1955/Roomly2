@@ -551,7 +551,7 @@ const GamesHome: React.FC<{
   return (
     <>
       {/* Summary: who you are in the league, and how you stand */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0e9f55] to-emerald-700 text-white p-5 shadow-lg shadow-emerald-900/20">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#232b52] to-[#0a0d1c] text-white p-5 shadow-lg shadow-emerald-900/20">
         <div className="absolute top-4 right-4 w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
           <Trophy className="w-6 h-6" />
         </div>
@@ -777,7 +777,7 @@ const GamePage: React.FC<{
 
       {best ? (
         /* The leader, then where you stand, then your two buttons */
-        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0e9f55] to-emerald-700 text-white p-5">
+        <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#232b52] to-[#0a0d1c] text-white p-5">
           <div className="absolute top-4 right-4 w-12 h-12 rounded-2xl bg-white/15 flex items-center justify-center">
             <Trophy className="w-6 h-6" />
           </div>

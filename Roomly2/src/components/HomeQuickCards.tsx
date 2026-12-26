@@ -428,7 +428,7 @@ const HostelLeagueCard: React.FC<{ onOpen: (game?: string) => void; session?: { 
     };
   }, []);
   return (
-    <div className="relative rounded-3xl p-4 overflow-hidden text-white bg-gradient-to-br from-[#12a45b] via-[#0e8a4a] to-[#08502d] shadow-lg shadow-emerald-900/20">
+    <div className="relative rounded-3xl p-4 overflow-hidden text-white bg-gradient-to-br from-[#232b52] via-[#151a35] to-[#0a0d1c] border border-indigo-400/20 shadow-lg shadow-indigo-950/30">
       <span className="pointer-events-none absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/10" />
       <span className="pointer-events-none absolute -bottom-16 -left-12 w-44 h-44 rounded-full bg-black/10" />
       <Trophy className="pointer-events-none absolute top-3 right-24 w-16 h-16 text-white/10 -rotate-12" />
@@ -442,7 +442,7 @@ const HostelLeagueCard: React.FC<{ onOpen: (game?: string) => void; session?: { 
         <button
           type="button"
           onClick={() => onOpen()}
-          className="shrink-0 h-10 px-6 rounded-full bg-white text-[#0a5f35] text-sm font-bold shadow-md shadow-black/20 cursor-pointer active:scale-95 transition-transform"
+          className="shrink-0 h-10 px-6 rounded-full bg-white text-[#151a35] text-sm font-bold shadow-md shadow-black/20 cursor-pointer active:scale-95 transition-transform"
         >
           {member ? 'Play' : 'Join'}
         </button>
@@ -520,16 +520,22 @@ const TEAM_ICON: Record<string, React.FC<{ className?: string }>> = {
 
 /** Behind every order: a quiet 2x2, one line per group (icon, number, name) so it never competes with the rows below */
 export const BehindEveryOrder: React.FC = () => (
-  <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-center">
-    <p className="text-[10px] font-semibold text-slate-400">The team behind every order</p>
-    <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
-      {BEHIND_EVERY_ORDER.map((x, i) => (
-        <span key={x.label}>
-          {i > 0 && ', '}
-          <span className="font-bold tabular-nums text-slate-800 dark:text-slate-100">{x.count}</span> {x.label.toLowerCase().replace('oye', 'Oye').replace('keke', 'Keke')}
-        </span>
-      ))}
-    </p>
+  <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5">
+    <p className="text-center text-[13px] font-semibold leading-tight text-slate-600 dark:text-slate-300">The team behind every order</p>
+    <div className="mt-2.5 grid grid-cols-2 gap-2">
+      {BEHIND_EVERY_ORDER.map((x) => {
+        const Icon = TEAM_ICON[x.label] || Users;
+        return (
+          <div key={x.label} className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-2.5 py-2.5">
+            <Icon className="w-4 h-4 shrink-0 text-[#0e9f55]" />
+            <p className="min-w-0 text-[11px] leading-tight text-slate-500 dark:text-slate-400">
+              <span className="mr-1 text-[14px] font-semibold tabular-nums text-slate-800 dark:text-slate-100">{x.count}</span>
+              {x.label}
+            </p>
+          </div>
+        );
+      })}
+    </div>
   </div>
 );
 

@@ -128,7 +128,6 @@ export const GuestHero: React.FC<{
         </button>
         <span className="min-w-0 text-xs leading-snug text-slate-500 dark:text-slate-300">
           <span className="block font-bold text-slate-700 dark:text-white">No signup needed</span>
-          Pick, pay and set your 4-digit login in one go, then track your order.
         </span>
       </div>
     </section>

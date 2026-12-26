@@ -1552,8 +1552,8 @@ export default function App() {
             <ReorderRow summary={reorderSummary} total={lastDelivered.subtotal || lastDelivered.totalAmount} note={reorderNote} onReorder={handleReorderLast} />
           )}
 
-          {/* Trust strip: always directly under the hero, for new and returning students */}
-          <BehindEveryOrder />
+          {/* Trust strip: only for visitors who have not signed up */}
+          {!signedInCustomer && <BehindEveryOrder />}
 
           {/* Choice screen: the first thing under the hero. A card opens that section below. */}
           {!sectionOpen && (
