@@ -71,7 +71,8 @@ body {
 
 /* Depth: a soft top glow behind the storefront, and lifted cards instead of flat outlined boxes */
 .app-shell {
-  background-image: radial-gradient(420px 360px at 50% 0, rgb(14 159 85 / 0.10), transparent 70%);
+  background-color: #faf6ee;
+  background-image: radial-gradient(420px 360px at 50% 0, rgb(255 176 64 / 0.10), transparent 70%);
 }
 .dark .app-shell {
   background-color: #0a1122;
@@ -81,4 +82,10 @@ body {
   background-image: linear-gradient(150deg, #1b2850, #111a33);
   border-color: rgb(148 170 230 / 0.12);
   box-shadow: 0 14px 28px -16px rgb(0 0 0 / 0.8);
+}
+
+/* Light mode: warm cream canvas, white cards with a soft shadow */
+:root:not(.dark) .app-shell .bg-white:is(.rounded-2xl, .rounded-3xl) {
+  border-color: rgb(120 90 40 / 0.08);
+  box-shadow: 0 10px 24px -16px rgb(90 65 20 / 0.35);
 }

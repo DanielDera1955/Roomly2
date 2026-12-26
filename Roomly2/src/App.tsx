@@ -121,7 +121,7 @@ export default function App() {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('roomly_dark_mode');
       if (saved !== null) return saved === 'true';
-      return window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return false; // light is the default; dark only when the student switches to it
     }
     return false;
   });

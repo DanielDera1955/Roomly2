@@ -520,22 +520,16 @@ const TEAM_ICON: Record<string, React.FC<{ className?: string }>> = {
 
 /** Behind every order: a quiet 2x2, one line per group (icon, number, name) so it never competes with the rows below */
 export const BehindEveryOrder: React.FC = () => (
-  <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-3.5">
-    <p className="text-center text-[13px] font-semibold leading-tight text-slate-600 dark:text-slate-300">The team behind every order</p>
-    <div className="mt-2.5 grid grid-cols-2 gap-2">
-      {BEHIND_EVERY_ORDER.map((x) => {
-        const Icon = TEAM_ICON[x.label] || Users;
-        return (
-          <div key={x.label} className="flex items-center gap-2 rounded-xl bg-slate-50 dark:bg-slate-800/50 px-2.5 py-2.5">
-            <Icon className="w-4 h-4 shrink-0 text-[#0e9f55]" />
-            <p className="min-w-0 text-[12px] leading-tight text-slate-500 dark:text-slate-400">
-              <span className="mr-1 text-[14px] font-semibold tabular-nums text-slate-800 dark:text-slate-100">{x.count}</span>
-              {x.label}
-            </p>
-          </div>
-        );
-      })}
-    </div>
+  <div className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 px-3 py-2 text-center">
+    <p className="text-[10px] font-semibold text-slate-400">The team behind every order</p>
+    <p className="mt-0.5 text-[11px] leading-snug text-slate-600 dark:text-slate-300">
+      {BEHIND_EVERY_ORDER.map((x, i) => (
+        <span key={x.label}>
+          {i > 0 && ', '}
+          <span className="font-bold tabular-nums text-slate-800 dark:text-slate-100">{x.count}</span> {x.label.toLowerCase().replace('oye', 'Oye').replace('keke', 'Keke')}
+        </span>
+      ))}
+    </p>
   </div>
 );
 
