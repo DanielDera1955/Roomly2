@@ -6,27 +6,25 @@ import { ChevronDown } from 'lucide-react';
  * (App decides how long it shows). Two tabs of plain steps, no screenshots, so it stays light on data
  * and never goes out of date.
  */
-const GUARANTEE =
-  'Your order arrives at or before the promised time. If it is late, even by one minute, you get your delivery fee back. Wrong or missing items are refunded.';
+const LATE = 'If it is late by even a minute, you get your delivery fee refunded.';
+const WRONG = 'If anything goes wrong, we contact you.';
 
 const TABS: { id: 'outside' | 'canteen'; label: string; steps: string[] }[] = [
   {
     id: 'outside',
-    label: 'Outside Food and Stores',
+    label: 'Food and Stores',
     steps: [
-      'Pick what you want and pay before the batch time shown on the card. Tap "I\'ve paid" and your countdown starts.',
-      'Your order is packed with your name or phone number on it.',
-      'Collect it at the school gate. It gets there by the promised time, before your countdown hits zero.',
+      'Pick and pay.',
+      'Your order arrives at the school gate, packed with your name or phone number.',
+      'It arrives by the time shown on the time card.',
+      LATE,
+      WRONG,
     ],
   },
   {
     id: 'canteen',
     label: 'Canteen items',
-    steps: [
-      'Pick what you want and pay before the batch time shown on the card. Tap "I\'ve paid" and your countdown starts.',
-      'A student runner packs your order.',
-      'It is brought to your room by the promised time. You can track when the runner is on the way and when they arrive.',
-    ],
+    steps: ['Pick and pay.', 'A student runner brings your order to your room.', 'It arrives by the time shown on the time card.', LATE, WRONG],
   },
 ];
 
@@ -54,7 +52,7 @@ export const HowRoomlyWorks: React.FC<{ storeOpensMs?: number }> = () => {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold border cursor-pointer whitespace-nowrap ${
+                className={`py-2 px-1 rounded-xl text-[11px] sm:text-xs font-bold border cursor-pointer leading-tight ${
                   tab === t.id ? 'bg-[#0e9f55] border-[#0e9f55] text-white' : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -70,7 +68,6 @@ export const HowRoomlyWorks: React.FC<{ storeOpensMs?: number }> = () => {
               </li>
             ))}
           </ol>
-          <p className="text-xs font-bold text-[#0b8044] dark:text-emerald-400">{GUARANTEE}</p>
         </div>
       )}
     </div>

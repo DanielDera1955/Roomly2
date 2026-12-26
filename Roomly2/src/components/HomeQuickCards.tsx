@@ -255,8 +255,8 @@ export const HomeQuickCards: React.FC<{
             <span className="w-9 h-9 rounded-full flex items-center justify-center bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-100">
               <Icon className="w-[18px] h-[18px]" />
             </span>
-            <span className="mt-2.5 text-sm font-extrabold leading-tight text-slate-900 dark:text-white">{title}</span>
-            <span className="mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400">{sub}</span>
+            <span className="mt-2.5 text-[13px] font-semibold leading-tight text-slate-900 dark:text-white">{title}</span>
+            <span className="mt-1 text-[11px] leading-normal text-slate-500 dark:text-slate-400">{sub}</span>
           </button>
         ))}
         {contactGroups.length > 0 && onOpenContacts && (
@@ -270,7 +270,7 @@ export const HomeQuickCards: React.FC<{
             </span>
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-extrabold leading-tight text-slate-900 dark:text-white">Campus contacts</span>
-              <span className="block mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 truncate">{contactGroups.slice(0, 4).join(', ')}</span>
+              <span className="block mt-1 text-[11px] leading-normal text-slate-500 dark:text-slate-400 truncate">{contactGroups.slice(0, 4).join(', ')}</span>
             </span>
             <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
           </button>
@@ -286,7 +286,7 @@ export const HomeQuickCards: React.FC<{
             </span>
             <span className="flex-1 min-w-0">
               <span className="block text-sm font-extrabold leading-tight text-slate-900 dark:text-white">Campus guide</span>
-              <span className="block mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400 truncate">Tips to do well in Caritas</span>
+              <span className="block mt-1 text-[11px] leading-normal text-slate-500 dark:text-slate-400 truncate">Tips to do well in Caritas</span>
             </span>
             <ChevronRight className="w-[18px] h-[18px] shrink-0 text-slate-300 dark:text-slate-600" />
           </button>
