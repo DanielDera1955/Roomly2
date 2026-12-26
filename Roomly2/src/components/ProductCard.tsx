@@ -96,7 +96,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Product Title & Info */}
         <div className="mt-2.5">
-          <h3 className="font-bold text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">
+          <h3 className="font-medium text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">
             {product.name}
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
@@ -111,7 +111,6 @@ export const ProductCard: React.FC<ProductCardProps> = ({
           {/* Dishes with extras start at this price: "from" tells students extras cost more */}
           {product.isFood && ((product as any).extras?.length || (product as any).choices?.length) ? (
             <span className="font-extrabold text-sm text-slate-900 dark:text-white tabular-nums">
-              <span className="text-[10px] font-semibold text-slate-400 mr-0.5">from</span>
               <span className="font-mono">
                 ₦{(product.price > 0 ? product.price : lowestExtraPrice).toLocaleString()}
               </span>

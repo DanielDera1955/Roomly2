@@ -99,7 +99,7 @@ export const GuestHero: React.FC<{
     <section className="px-1 pt-1 pb-2">
       <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#0b8044] dark:text-emerald-400">Hey there, {dayPart.toLowerCase()}</p>
 
-      <h1 className="mt-3 text-[30px] leading-[1.15] font-extrabold tracking-tight text-slate-900 dark:text-white">
+      <h1 className="mt-3 text-[30px] leading-[1.15] font-extrabold tracking-tight text-[#4a2a14] dark:text-white">
         Get
         <br />
         <span className="inline-block h-[38px] overflow-hidden align-bottom">
@@ -108,12 +108,12 @@ export const GuestHero: React.FC<{
           </span>
         </span>
         <br />
-        <span className="text-slate-900 dark:text-white">without leaving school.</span>
+        <span className="text-[#4a2a14] dark:text-white">without leaving school.</span>
       </h1>
 
       <p className="mt-3 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-        Food and items from Oye to the <span className="font-extrabold text-slate-900 dark:text-white">school gate</span>, and canteen items to{' '}
-        <span className="font-extrabold text-slate-900 dark:text-white">your room</span> at night. Built by a Caritas student.
+        Food and items from Oye to the <span className="text-[#4a2a14] dark:text-white">school gate</span>, and canteen items to{' '}
+        <span className="text-[#4a2a14] dark:text-white">your room</span> at night. Built by a Caritas student.
       </p>
 
       {/* The four section cards sit under this header (HomeQuickCards), the same for new and returning students */}
