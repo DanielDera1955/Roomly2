@@ -111,7 +111,7 @@ export const GuestHero: React.FC<{
         <span className="text-[#4a2a14] dark:text-white">without leaving school.</span>
       </h1>
 
-      <p className="mt-3 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
+      <p className="mt-3 text-[13px] leading-relaxed text-[#4a2a14] dark:text-slate-400">
         Food and items from Oye to the <span className="text-[#4a2a14] dark:text-white">school gate</span>, and canteen items to{' '}
         <span className="text-[#4a2a14] dark:text-white">your room</span> at night. Built by a Caritas student.
       </p>

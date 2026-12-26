@@ -96,7 +96,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
 
         {/* Product Title & Info */}
         <div className="mt-2.5">
-          <h3 className="font-medium text-sm text-slate-900 dark:text-white leading-snug line-clamp-2">
+          <h3 className="font-bold text-[13px] text-slate-900 dark:text-white leading-snug line-clamp-2">
             {product.name}
           </h3>
           <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">

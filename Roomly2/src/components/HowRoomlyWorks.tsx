@@ -16,7 +16,7 @@ const TABS: { id: 'outside' | 'canteen'; label: string; steps: string[] }[] = [
     steps: [
       'Pick and pay.',
       'Your order arrives at the school gate, packed with your name or phone number.',
-      'It arrives by the time shown on the time card.',
+      'It arrives exactly by the time shown in the time card.',
       LATE,
       WRONG,
     ],
@@ -24,7 +24,7 @@ const TABS: { id: 'outside' | 'canteen'; label: string; steps: string[] }[] = [
   {
     id: 'canteen',
     label: 'Canteen items',
-    steps: ['Pick and pay.', 'A student runner brings your order to your room.', 'It arrives by the time shown on the time card.', LATE, WRONG],
+    steps: ['Pick and pay.', 'A student runner brings your order to your room.', 'It arrives exactly by the time shown in the time card.', LATE, WRONG],
   },
 ];
 
