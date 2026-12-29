@@ -30,6 +30,9 @@ export interface Product {
   choices?: FoodExtraOption[];
   /** Shown in the Featured row at the top of the homepage (when in stock) */
   featured?: boolean;
+  /** Store items: preselected in the Student Restock Basket, at this quantity */
+  inBasket?: boolean;
+  basketQty?: number;
   /** "Goes well with": up to 4 product ids suggested right after this one is added */
   pairsWith?: string[];
   /** Outside: each operator's own cost (login uid -> cost). Students pay from the highest; settlement uses the serving operator's. */

@@ -1316,6 +1316,20 @@ export const AdminView: React.FC<AdminViewProps> = ({ onBackToStore, onOrderUpda
                   </div>
 
                   <form onSubmit={handleSaveEditedProduct} className="space-y-3">
+                    {editingProduct.source === 'outside' && (
+                      <div className="flex items-center gap-3 text-xs font-bold text-slate-900 dark:text-white">
+                        <label className="flex items-center gap-2">
+                          <input type="checkbox" checked={Boolean(editingProduct.inBasket)} onChange={(e) => setEditingProduct({ ...editingProduct, inBasket: e.target.checked, basketQty: editingProduct.basketQty || 1 })} />
+                          Show in basket
+                        </label>
+                        {editingProduct.inBasket && (
+                          <label className="flex items-center gap-2">
+                            Quantity
+                            <input type="number" min={1} value={editingProduct.basketQty || 1} onChange={(e) => setEditingProduct({ ...editingProduct, basketQty: Math.max(1, Number(e.target.value)) })} className="w-16 px-2 py-1 rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent" />
+                          </label>
+                        )}
+                      </div>
+                    )}
                     <div>
                       <label className="text-[10px] font-bold text-slate-400 block mb-0.5">
                         Product Name

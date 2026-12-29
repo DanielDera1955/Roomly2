@@ -55,6 +55,7 @@ import { HomeQuickCards, QuickTarget } from './components/HomeQuickCards';
 import { subscribeHubSettings, outsideStoreOpensAt } from './hub.js';
 import { getLinkTarget, linkOpensGames, setHubSection } from './links.js';
 import { ProductCard } from './components/ProductCard';
+import { BasketSheet, basketItems } from './components/BasketSheet';
 import { FoodCustomizerSheet } from './components/FoodCustomizerSheet';
 import { ProductSheet, OrderAgainRow, FeaturedRow, PairingsBar } from './components/ShopExtras';
 import { HomeBanner } from './components/HomeBanner';
@@ -671,6 +672,25 @@ export default function App() {
   const startsAtFor = (kind: CartKind): number =>
     kind === 'inside' ? (clockMs < INSIDE_LAUNCH_MS ? INSIDE_LAUNCH_MS : 0) : kind === 'store' ? (storeLocked ? storeOpensMs : 0) : 0;
   // Cart operations
+  const [basketOpen, setBasketOpen] = useState(false);
+  // The basket quantity replaces what is already in the store cart, so nothing doubles
+  const orderBasket = (quantities: Record<string, number>) => {
+    setCartItems((prev) => [
+      ...prev.filter((i) => i.isFood || quantities[i.productId] === undefined),
+      ...products
+        .filter((p) => (quantities[p.id] || 0) > 0)
+        .map((p) => ({
+          ...(prev.find((i) => i.productId === p.id && !i.isFood) || { id: `${p.id}-simple`, productId: p.id, name: p.name, imageUrl: p.imageUrl, emoji: p.emoji, source: p.source }),
+          unitPrice: p.price,
+          quantity: quantities[p.id],
+          totalPrice: p.price * quantities[p.id],
+        } as CartItem)),
+    ]);
+    setBasketOpen(false);
+    setCartKind('store');
+    setIsCartOpen(true);
+  };
+
   const handleAddSimpleProduct = (product: Product) => {
     addSimpleToCart(product);
     showPairs(product);
@@ -1792,6 +1812,14 @@ export default function App() {
 
 
               </div>
+
+              {sourceMode === 'outside' && selectedTab === 'store' && !storeLocked && !searchQuery && basketItems(products).length > 0 && (
+                <button type="button" onClick={() => setBasketOpen(true)} className="w-full text-left p-4 mb-3 rounded-2xl bg-[#0e9f55] text-white cursor-pointer">
+                  <span className="block font-extrabold text-base">Student Restock Basket</span>
+                  <span className="block text-xs mt-1">Your essentials in one order. Tap to adjust and order.</span>
+                </button>
+              )}
+              {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} />}
 
               {filteredProducts.length === 0 ? (
                 <div className="text-center py-10 px-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 text-xs space-y-3">
