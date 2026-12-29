@@ -617,12 +617,12 @@ export const startLabel = (opt: BatchOption): string => {
  * small/large are kept equal so older screens that compare them stay quiet.
  */
 /**
- * Free first delivery: a phone number's first order has ₦500 off the delivery fee, on outside (food and store) orders only.
+ * Free first delivery: a phone number's first order has ₦800 off the delivery fee, on outside (food and store) orders only.
  * Canteen orders always pay their delivery fee, because Roomly makes no margin on canteen items.
  * A late-order fee or express is not covered (the student pays the difference). Set the switch to false to stop it.
  */
 export const FREE_FIRST_DELIVERY_ON = true;
-export const FREE_DELIVERY_VALUE = 500;
+export const FREE_DELIVERY_VALUE = 800;
 
 // Canteen (inside school) delivery: a flat ₦600 on every order, from 20 Dec 2026 (was ₦500). The runner keeps it, and it is never discounted.
 export const DELIVERY_FEES = { small: 600, large: 600, threshold: 4000 };
