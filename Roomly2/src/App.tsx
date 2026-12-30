@@ -159,7 +159,8 @@ export default function App() {
     // One history step, so the phone's Back button returns to the choice screen instead of leaving Roomly
     if (!sectionPushed.current) {
       try {
-        window.history.pushState({ roomlySection: 1 }, '');
+        // A reload keeps the old section step, so reuse it instead of stacking a second one
+        if (!window.history.state?.roomlySection) window.history.pushState({ roomlySection: 1 }, '');
         sectionPushed.current = true;
       } catch {
         /* ignore */
@@ -168,11 +169,11 @@ export default function App() {
     window.setTimeout(() => document.getElementById('section-top')?.scrollIntoView({ block: 'start' }), 60);
   };
   const closeSection = () => {
+    // Show the homepage at once, on the first tap, then tidy up the history step
+    setSectionOpen(false);
     if (sectionPushed.current) {
       sectionPushed.current = false;
-      window.history.back(); // the popstate listener below shows the choice screen
-    } else {
-      setSectionOpen(false);
+      window.history.back();
     }
     window.setTimeout(() => document.getElementById('home-choices')?.scrollIntoView({ block: 'start' }), 60);
   };
@@ -1815,8 +1816,13 @@ export default function App() {
 
               {sourceMode === 'outside' && selectedTab === 'store' && !storeLocked && !searchQuery && basketItems(products).length > 0 && (
                 <button type="button" onClick={() => setBasketOpen(true)} className="w-full text-left p-4 mb-3 rounded-2xl bg-[#0e9f55] text-white cursor-pointer">
-                  <span className="block font-extrabold text-base">Student Restock Basket</span>
-                  <span className="block text-xs mt-1">Your essentials in one order. Tap to adjust and order.</span>
+                  <span className="block font-extrabold text-base">Student Restock List</span>
+                  <span className="block text-xs mt-1">
+                    {basketItems(products).length} {basketItems(products).length === 1 ? 'essential' : 'essentials'}, already picked for you.
+                  </span>
+                  <span className="mt-3 flex items-center justify-center gap-1 w-full py-2.5 rounded-xl bg-white text-[#0e9f55] text-sm font-bold">
+                    View and edit list <ChevronRight className="w-4 h-4" />
+                  </span>
                 </button>
               )}
               {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} />}

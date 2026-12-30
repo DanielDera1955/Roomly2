@@ -26,7 +26,7 @@ export function BasketSheet({ products, onClose, onOrder }: {
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60">
       <div className="w-full max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white">
         <div className="flex items-center justify-between p-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 className="font-extrabold text-base">Student Restock Basket</h2>
+          <h2 className="font-extrabold text-base">Student Restock List</h2>
           <button type="button" onClick={onClose} className="text-sm font-bold cursor-pointer">Close</button>
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
@@ -62,7 +62,7 @@ export function BasketSheet({ products, onClose, onOrder }: {
             {slot ? `. Arrives ${dayWord(slot.date)}, at the school gate before ${timeLabelFull(outsideArriveByFor(slot.id))}.` : ''}
           </p>
           <button type="button" disabled={!total} onClick={() => onOrder(qty)} className="w-full py-3 rounded-xl bg-[#0e9f55] text-white font-bold disabled:opacity-50 cursor-pointer">
-            Order basket
+            Order my list
           </button>
         </div>
       </div>
