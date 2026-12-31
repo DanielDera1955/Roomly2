@@ -165,7 +165,9 @@ export const HomeQuickCards: React.FC<{
   onOpenGuide?: () => void;
   /** Holiday mode: the three delivery rows say "On break" */
   onBreak?: boolean;
-}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts, onOpenGuide, onBreak = false }) => {
+  /** Temporary promo shown above "Delivered to you" */
+  beforeRows?: React.ReactNode;
+}> = ({ onOpen, storeOpensAtMs = 0, products = [], showBehind = true, onOpenGames, session, between, afterGames, onOpenContacts, onOpenGuide, onBreak = false, beforeRows }) => {
   const [contactGroups, setContactGroups] = useState<string[]>([]);
   useEffect(() => subscribeCampusContacts((d: any) => setContactGroups(visibleGroups(d).map((g: any) => g.name))), []);
   const [guideTitles, setGuideTitles] = useState<string[]>([]);
@@ -194,6 +196,8 @@ export const HomeQuickCards: React.FC<{
         </h2>
         <p className="mt-2.5 text-sm leading-snug text-slate-500 dark:text-slate-400">Pick what you need and we take you straight there.</p>
       </div>
+
+      {beforeRows}
 
       <p className="px-1 pt-2 text-xs font-semibold tracking-wide text-slate-400 dark:text-slate-500">Delivered to you</p>
       <div className="grid grid-cols-2 gap-2.5">

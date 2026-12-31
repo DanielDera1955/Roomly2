@@ -1,22 +1,56 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Product, deliveryFeeFor, getNextOutsideSlot, outsideArriveByFor, timeLabelFull, dayWord, FREE_FIRST_DELIVERY_ON } from '../config';
 
 const money = (n: number) => `₦${n.toLocaleString()}`;
 export const basketItems = (products: Product[]) =>
   products.filter((p) => p.source === 'outside' && p.inBasket && p.isAvailable !== false);
 
-/** Student restock basket: admin-ticked store items, preselected, grouped by category */
+const SAVED = 'roomly_restock_list';
+const isFuel = (p: Product) => /kerosene|stove/i.test(p.name);
+// Quantities picked in the last 24 hours, so closing or reloading does not wipe them
+const savedQty = (): Record<string, number> => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SAVED) || 'null');
+    return s && Date.now() - s.at < 86400000 ? s.qty || {} : {};
+  } catch {
+    return {};
+  }
+};
+
+/** Card shown in Store items, and on the homepage for the new semester */
+export function RestockCard({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button type="button" onClick={onOpen} className="w-full text-left p-4 mb-3 rounded-2xl bg-[#0e9f55] text-white cursor-pointer">
+      <span className="block font-extrabold text-base">Student Restock List</span>
+      <span className="block text-xs mt-1">15+ essential items you already need</span>
+      <span className="mt-3 block text-center w-full py-2.5 rounded-xl bg-white text-[#0e9f55] text-sm font-bold">View and edit your list</span>
+    </button>
+  );
+}
+
+/** 9 January to 14 February 2027, Nigerian time */
+export const restockOnHome = (now = Date.now()) =>
+  now >= Date.parse('2027-01-09T00:00:00+01:00') && now < Date.parse('2027-02-15T00:00:00+01:00');
+
+/** Student restock list: admin-ticked store items, all starting at zero, grouped by category */
 export function BasketSheet({ products, onClose, onOrder }: {
   products: Product[];
   onClose: () => void;
   onOrder: (quantities: Record<string, number>) => void;
 }) {
   const store = products.filter((p) => p.source === 'outside' && p.isAvailable !== false);
-  const [qty, setQty] = useState<Record<string, number>>(() =>
-    Object.fromEntries(basketItems(products).map((p) => [p.id, p.basketQty || 1]))
-  );
+  const [qty, setQty] = useState<Record<string, number>>(savedQty);
+  useEffect(() => {
+    try {
+      localStorage.setItem(SAVED, JSON.stringify({ at: Date.now(), qty }));
+    } catch {
+      /* storage blocked: the list still works */
+    }
+  }, [qty]);
   const [more, setMore] = useState('');
-  const categories = Array.from(new Set(basketItems(products).map((p) => p.category)));
+  // Kerosene and stove come first
+  const listed = [...basketItems(products)].sort((a, b) => Number(isFuel(b)) - Number(isFuel(a)));
+  const categories = Array.from(new Set(listed.map((p) => p.category)));
   const total = store.reduce((s, p) => s + p.price * (qty[p.id] || 0), 0);
   const slot = getNextOutsideSlot('store');
   const change = (id: string, by: number) => setQty((q) => ({ ...q, [id]: Math.max(0, (q[id] || 0) + by) }));
@@ -31,8 +65,8 @@ export function BasketSheet({ products, onClose, onOrder }: {
         </div>
         <div className="flex-1 overflow-y-auto p-4 space-y-5">
           {categories.map((cat) => {
-            const inCat = store.filter((p) => p.category === cat);
-            const shown = inCat.filter((p) => p.inBasket || qty[p.id] !== undefined || more === cat);
+            const inCat = store.filter((p) => p.category === cat).sort((a, b) => Number(isFuel(b)) - Number(isFuel(a)));
+            const shown = inCat.filter((p) => p.inBasket || qty[p.id] || more === cat);
             return (
               <section key={cat}>
                 <h3 className="font-bold text-sm mb-2">{cat}</h3>

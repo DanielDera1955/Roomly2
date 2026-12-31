@@ -55,7 +55,7 @@ import { HomeQuickCards, QuickTarget } from './components/HomeQuickCards';
 import { subscribeHubSettings, outsideStoreOpensAt } from './hub.js';
 import { getLinkTarget, linkOpensGames, setHubSection } from './links.js';
 import { ProductCard } from './components/ProductCard';
-import { BasketSheet, basketItems } from './components/BasketSheet';
+import { BasketSheet, RestockCard, restockOnHome, basketItems } from './components/BasketSheet';
 import { FoodCustomizerSheet } from './components/FoodCustomizerSheet';
 import { ProductSheet, OrderAgainRow, FeaturedRow, PairingsBar } from './components/ShopExtras';
 import { HomeBanner } from './components/HomeBanner';
@@ -1585,6 +1585,11 @@ export default function App() {
           )}
           <HomeQuickCards
             onBreak={holiday.active}
+            beforeRows={
+              restockOnHome() && !holiday.active && !storeLocked && basketItems(products).length > 0 ? (
+                <RestockCard onOpen={() => setBasketOpen(true)} />
+              ) : null
+            }
             session={{ phone, pin }}
             onOpenGames={(game?: string) => setGamesOpen({ game })}
             onOpenContacts={() => setContactsOpen(true)}
@@ -1815,17 +1820,8 @@ export default function App() {
               </div>
 
               {sourceMode === 'outside' && selectedTab === 'store' && !storeLocked && !searchQuery && basketItems(products).length > 0 && (
-                <button type="button" onClick={() => setBasketOpen(true)} className="w-full text-left p-4 mb-3 rounded-2xl bg-[#0e9f55] text-white cursor-pointer">
-                  <span className="block font-extrabold text-base">Student Restock List</span>
-                  <span className="block text-xs mt-1">
-                    {basketItems(products).length} {basketItems(products).length === 1 ? 'essential' : 'essentials'}, already picked for you.
-                  </span>
-                  <span className="mt-3 flex items-center justify-center gap-1 w-full py-2.5 rounded-xl bg-white text-[#0e9f55] text-sm font-bold">
-                    View and edit list <ChevronRight className="w-4 h-4" />
-                  </span>
-                </button>
+                <RestockCard onOpen={() => setBasketOpen(true)} />
               )}
-              {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} />}
 
               {filteredProducts.length === 0 ? (
                 <div className="text-center py-10 px-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-400 text-xs space-y-3">
@@ -1955,6 +1951,8 @@ export default function App() {
         />
 
         {/* Food Customizer Bottom Sheet (with 0-plate support!) */}
+        {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} />}
+
         <FoodCustomizerSheet
           product={customizingFood}
           onClose={() => setCustomizingFood(null)}
