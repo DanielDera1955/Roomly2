@@ -7,11 +7,11 @@ export const basketItems = (products: Product[]) =>
 
 const SAVED = 'roomly_restock_list';
 const isFuel = (p: Product) => /kerosene|stove/i.test(p.name);
-// Quantities picked in the last 24 hours, so closing or reloading does not wipe them
+// Picked quantities stay on this phone, so the list can be built now and ordered later
 const savedQty = (): Record<string, number> => {
   try {
     const s = JSON.parse(localStorage.getItem(SAVED) || 'null');
-    return s && Date.now() - s.at < 86400000 ? s.qty || {} : {};
+    return s?.qty || {};
   } catch {
     return {};
   }
@@ -28,21 +28,23 @@ export function RestockCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** 9 January to 15 February 2027, Nigerian time */
+/** Until 15 February 2027, Nigerian time, including the break */
 export const restockOnHome = (now = Date.now()) =>
-  now >= Date.parse('2027-01-09T00:00:00+01:00') && now < Date.parse('2027-02-16T00:00:00+01:00');
+  now < Date.parse('2027-02-16T00:00:00+01:00');
 
 /** Student restock list: admin-ticked store items, all starting at zero, grouped by category */
-export function BasketSheet({ products, onClose, onOrder }: {
+export function BasketSheet({ products, onClose, onOrder, closedLabel }: {
   products: Product[];
   onClose: () => void;
   onOrder: (quantities: Record<string, number>) => void;
+  /** Set while ordering is closed: shown on the order button, which cannot be tapped */
+  closedLabel?: string;
 }) {
   const store = products.filter((p) => p.source === 'outside' && p.isAvailable !== false);
   const [qty, setQty] = useState<Record<string, number>>(savedQty);
   useEffect(() => {
     try {
-      localStorage.setItem(SAVED, JSON.stringify({ at: Date.now(), qty }));
+      localStorage.setItem(SAVED, JSON.stringify({ qty }));
     } catch {
       /* storage blocked: the list still works */
     }
@@ -93,10 +95,11 @@ export function BasketSheet({ products, onClose, onOrder }: {
           <div className="flex justify-between text-sm font-extrabold"><span>Items total</span><span>{money(total)}</span></div>
           <p className="text-xs text-slate-500">
             Delivery {money(deliveryFeeFor(total, true))}{FREE_FIRST_DELIVERY_ON ? ' (free on your first order)' : ''}
-            {slot ? `. Arrives ${dayWord(slot.date)}, at the school gate before ${timeLabelFull(outsideArriveByFor(slot.id))}.` : ''}
+            {slot && !closedLabel ? `. Arrives ${dayWord(slot.date)}, at the school gate before ${timeLabelFull(outsideArriveByFor(slot.id))}.` : ''}
           </p>
-          <button type="button" disabled={!total} onClick={() => onOrder(qty)} className="w-full py-3 rounded-xl bg-[#0e9f55] text-white font-bold disabled:opacity-50 cursor-pointer">
-            Order my list
+          <p className="text-xs font-semibold text-[#0e9f55]">Your list stays saved on this phone until you are ready to order.</p>
+          <button type="button" disabled={!total || !!closedLabel} onClick={() => onOrder(qty)} className="w-full py-3 rounded-xl bg-[#0e9f55] text-white font-bold disabled:opacity-50 cursor-pointer">
+            {closedLabel || 'Order my list'}
           </button>
         </div>
       </div>

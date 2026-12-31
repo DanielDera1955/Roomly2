@@ -1586,7 +1586,7 @@ export default function App() {
           <HomeQuickCards
             onBreak={holiday.active}
             beforeRows={
-              restockOnHome() && !holiday.active && !storeLocked && basketItems(products).length > 0 ? (
+              restockOnHome() && basketItems(products).length > 0 ? (
                 <RestockCard onOpen={() => setBasketOpen(true)} />
               ) : null
             }
@@ -1951,7 +1951,16 @@ export default function App() {
         />
 
         {/* Food Customizer Bottom Sheet (with 0-plate support!) */}
-        {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} />}
+        {basketOpen && <BasketSheet products={products} onClose={() => setBasketOpen(false)} onOrder={orderBasket} closedLabel={
+          holiday.active || storeLocked
+            ? (() => {
+                const opens = holiday.active ? Number(holiday.h.returnAtMs) : storeOpensMs;
+                return opens > clockMs
+                  ? `Ordering opens ${new Date(opens).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Lagos' })}`
+                  : 'Ordering is closed for now';
+              })()
+            : undefined
+        } />}
 
         <FoodCustomizerSheet
           product={customizingFood}
