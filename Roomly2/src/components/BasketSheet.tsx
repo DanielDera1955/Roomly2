@@ -28,9 +28,9 @@ export function RestockCard({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-/** 9 January to 15 February 2027, Nigerian time */
+/** 9 January to 14 February 2027, Nigerian time */
 export const restockOnHome = (now = Date.now()) =>
-  now >= Date.parse('2027-01-09T00:00:00+01:00') && now < Date.parse('2027-02-16T00:00:00+01:00');
+  now >= Date.parse('2027-01-09T00:00:00+01:00') && now < Date.parse('2027-02-15T00:00:00+01:00');
 
 /** Student restock list: admin-ticked store items, all starting at zero, grouped by category */
 export function BasketSheet({ products, onClose, onOrder }: {
