@@ -141,7 +141,7 @@ export const CreditsPill: React.FC<{ phone?: string; onOpenGames?: () => void; i
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="h-8 px-3 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+        className={`${inGames ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-[13px]'} rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200 font-bold flex items-center gap-1.5 cursor-pointer`}
       >
         <Ticket className="w-3.5 h-3.5" /> {loaded && balance > 0 ? `Credits ${naira(balance)}` : 'Credits'}
       </button>
