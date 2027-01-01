@@ -27,8 +27,9 @@ export const GuestHero: React.FC<{
   nowMs: number;
   storeOpensMs: number;
   onStart: () => void;
+  onSignIn: () => void;
   onOpenSection: (side: 'inside' | 'outside', tab: 'store' | 'food' | 'hub') => void;
-}> = ({ dayPart, nowMs, storeOpensMs, onStart, onOpenSection }) => {
+}> = ({ dayPart, nowMs, storeOpensMs, onStart, onSignIn, onOpenSection }) => {
   // Rotating word: slides out, swaps, slides in. Stays still for phones set to reduce motion.
   const [i, setI] = useState(0);
   const [phase, setPhase] = useState<'shown' | 'out' | 'in'>('shown');
@@ -127,9 +128,16 @@ export const GuestHero: React.FC<{
           Start ordering
         </button>
         <span className="min-w-0 text-xs leading-snug text-slate-500 dark:text-slate-300">
-          <span className="block font-medium text-slate-500 dark:text-slate-400">No signup needed</span>
+          <span className="block font-medium text-slate-500 dark:text-slate-400">No signup needed. Just pick and pay.</span>
         </span>
       </div>
+      <p className="mt-2.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        Used Roomly before?{' '}
+        <button type="button" onClick={onSignIn} className="font-bold underline text-[#0b8044] dark:text-emerald-400 cursor-pointer">
+          Sign in
+        </button>{' '}
+        with the same phone number and PIN.
+      </p>
     </section>
   );
 };

@@ -1533,6 +1533,7 @@ export default function App() {
           <div className="-mx-4 -mt-4 px-4 pt-5 pb-3 bg-gradient-to-b from-emerald-100/70 to-transparent dark:from-emerald-950/40">
             {!signedInCustomer ? (
               <GuestHero
+                onSignIn={() => setSignInOpen(true)}
                 dayPart={dayPart}
                 nowMs={clockMs}
                 storeOpensMs={storeOpensMs}
