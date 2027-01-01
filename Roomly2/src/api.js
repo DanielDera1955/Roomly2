@@ -2638,7 +2638,7 @@ export async function createOrder(orderPayload) {
       // Greeting name: what they typed in "What should we call you?", else the one saved before
       callName: String(orderPayload.callName ?? existingProfile?.callName ?? '').trim().slice(0, 30),
       ...savedLoc,
-      orderIds: [orderId, ...(existingProfile?.orderIds || [])].slice(0, 40),
+      orderIds: [orderId, ...(existingProfile?.orderIds || [])].slice(0, 200),
       updatedAt: createdAtIso,
       // Admin's "Contacted" mark survives a new order
       contactedAt: existingProfile?.contactedAt || undefined,
@@ -2923,13 +2923,21 @@ export async function getMyOrders(phone, pin) {
     const cs = await getDoc(doc(db, 'customers', await profileKey(p, pin)));
     if (!cs.exists() || cs.data().moved) return [];
     const d = cs.data();
-    let ids = (d.orderIds || []).slice(0, 20);
+    let ids = d.orderIds || [];
     if (!ids.length && d.lastOrder && d.lastOrder.id) ids = [d.lastOrder.id];
-    const snaps = await Promise.all(ids.map((id) => getDoc(doc(db, 'orders', id))));
-    return snaps
-      .filter((x) => x.exists())
-      .map((x) => ({ ...x.data(), id: x.id }))
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    // Read 20 at a time, going further back only until there are 20 paid orders
+    const found = [];
+    let paid = 0;
+    for (let i = 0; i < ids.length && paid < 20; i += 20) {
+      const snaps = await Promise.all(ids.slice(i, i + 20).map((id) => getDoc(doc(db, 'orders', id))));
+      snaps.forEach((x) => {
+        if (!x.exists()) return;
+        const o = { ...x.data(), id: x.id };
+        if (o.paymentStatus !== 'unpaid') paid += 1;
+        found.push(o);
+      });
+    }
+    return found.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
   } catch (e) {
     console.error(e);
     return [];

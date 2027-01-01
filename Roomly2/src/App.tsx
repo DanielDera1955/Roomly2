@@ -1121,7 +1121,17 @@ export default function App() {
     if (activeOrder) byId.set(activeOrder.id, activeOrder);
     return Array.from(byId.values())
       .filter((o) => o.paymentStatus !== 'unpaid' || o.id === activeOrder?.id || isPayableOrder(o))
-      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+      // History keeps the latest 20 paid orders; orders still in progress or waiting for payment always show
+      .reduce<{ list: OrderRecord[]; paid: number }>(
+        (acc, o) => {
+          const isPaid = o.paymentStatus !== 'unpaid';
+          if (!isPaid || acc.paid < 20 || isActiveOrder(o)) acc.list.push(o);
+          if (isPaid) acc.paid += 1;
+          return acc;
+        },
+        { list: [], paid: 0 }
+      ).list;
   }, [historyOrders, recentOrders, activeOrder]);
   const activeOrderCount = screenOrders.filter((o) => isActiveOrder(o)).length;
 
